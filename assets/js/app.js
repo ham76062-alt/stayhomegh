@@ -7,6 +7,48 @@ function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/* Browser-local auth (test version, no backend).
+   Accounts live in localStorage under shgh_accounts_v1, keyed by
+   lowercase email. The session is just the signed-in email. */
+var SHGH_ACCOUNTS_KEY = "shgh_accounts_v1";
+var SHGH_SESSION_KEY = "shgh_session_v1";
+
+function shghLoadAccounts() {
+  try {
+    var raw = localStorage.getItem(SHGH_ACCOUNTS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) { return {}; }
+}
+
+function shghSessionEmail() {
+  try { return localStorage.getItem(SHGH_SESSION_KEY) || ""; }
+  catch (e) { return ""; }
+}
+
+function shghCurrentAccount() {
+  var email = shghSessionEmail();
+  if (!email) return null;
+  var acc = shghLoadAccounts()[email];
+  return acc || null;
+}
+
+function renderHeaderAuth() {
+  var actions = document.querySelector(".header-actions");
+  if (!actions) return;
+  var acc = shghCurrentAccount();
+  if (!acc) return; // signed-out header is already in the HTML
+  var first = String(acc.name || "there").split(" ")[0];
+  actions.innerHTML =
+    '<span class="user-chip" title="' + esc(acc.name || "") + '">Hi, ' + esc(first) + '</span>'
+    + '<button class="btn small" type="button" id="logoutBtn">Log out</button>'
+    + '<a class="btn light" href="list-property.html">List your property</a>';
+  var out = document.getElementById("logoutBtn");
+  if (out) out.addEventListener("click", function () {
+    try { localStorage.removeItem(SHGH_SESSION_KEY); } catch (e) {}
+    window.location.href = "index.html";
+  });
+}
+
 function listingCard(l) {
   var a = agentById(l.agentId);
   var badges = '<span class="badge sample">Sample listing</span><span class="badge type">' + typeLabel(l) + '</span>';
@@ -156,6 +198,8 @@ function wireDemo(scope) {
 }
 
 document.addEventListener("DOMContentLoaded", function () {
+  renderHeaderAuth();
+
   var btn = document.getElementById("menuBtn");
   var nav = document.getElementById("mainNav");
   if (btn && nav) btn.addEventListener("click", function () { nav.classList.toggle("open"); });

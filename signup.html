@@ -32,7 +32,7 @@
       <p class="eyebrow">Create your account</p>
       <h1 style="font-size:1.6rem">Join StayHome GH</h1>
       <p class="muted">Pick who you are first — then your details.</p>
-      <form class="demo-form">
+      <form class="auth-form" id="suForm">
         <label>I am a…</label>
         <div class="role-pick">
           <label><input type="radio" name="role" value="renter" checked> Renter</label>
@@ -49,7 +49,8 @@
         <input id="suPass2" type="password" required minlength="8" autocomplete="new-password">
         <p style="margin-top:18px"><button class="btn block" type="submit">Create account</button></p>
       </form>
-      <div class="notice warn form-note" hidden><strong>Accounts are not created in this preview.</strong> Sign-up, log-in and dashboards arrive with the database version. Nothing you typed was saved or sent anywhere.</div>
+      <div class="notice warn" id="authError" hidden></div>
+      <p class="small muted center" style="margin-top:4px">Accounts live only in this browser while testing. Shared accounts across devices come with the database version.</p>
       <p class="form-link">Already signed up? <a href="login.html">Log in</a></p>
     </div>
   </div>
@@ -100,5 +101,6 @@
 </footer>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/auth.js"></script>
 </body>
 </html>

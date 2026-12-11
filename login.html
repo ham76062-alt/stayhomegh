@@ -32,14 +32,15 @@
       <p class="eyebrow">Welcome back</p>
       <h1 style="font-size:1.6rem">Log in</h1>
       <p class="muted">Sign in to your renter, landlord or agent account.</p>
-      <form class="demo-form">
+      <form class="auth-form" id="liForm">
         <label for="liEmail">Email</label>
         <input id="liEmail" type="email" required autocomplete="email">
         <label for="liPass">Password</label>
         <input id="liPass" type="password" required autocomplete="current-password">
         <p style="margin-top:18px"><button class="btn block" type="submit">Log in</button></p>
       </form>
-      <div class="notice warn form-note" hidden><strong>Log-in is not working in this preview.</strong> Accounts and log-in arrive with the database version. Nothing you typed was sent anywhere. If you forgot a password, that is handled in the database version too — see <a href="support.html">Support</a>.</div>
+      <div class="notice warn" id="authError" hidden></div>
+      <p class="small muted center" style="margin-top:4px">Accounts live only in this browser while testing. Shared accounts across devices come with the database version.</p>
       <p class="form-link">No account yet? <a href="signup.html">Sign up</a></p>
     </div>
   </div>
@@ -90,5 +91,6 @@
 </footer>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/auth.js"></script>
 </body>
 </html>
