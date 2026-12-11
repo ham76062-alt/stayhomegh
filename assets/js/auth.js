@@ -2,7 +2,7 @@
    Sign-up saves the account in localStorage with a SHA-256 hash of
    the password (via crypto.subtle); the plain password is never
    stored or sent anywhere. Log-in checks the hash and sets a
-   session. No network, no backend, no Supabase. */
+   session. No network, no backend — everything runs in this browser. */
 
 var SHGH_ACCOUNTS_KEY = "shgh_accounts_v1";
 var SHGH_SESSION_KEY = "shgh_session_v1";
@@ -83,7 +83,11 @@ document.addEventListener("DOMContentLoaded", function () {
       return shghShowError("This browser would not save the account (storage is blocked). Please try another browser.");
     }
     shghSetSession(email);
-    window.location.href = "index.html";
+    if (role === "agent" || role === "landlord") {
+      window.location.href = "profile.html?setup=1";
+    } else {
+      window.location.href = "index.html";
+    }
   });
 
   var li = document.getElementById("liForm");

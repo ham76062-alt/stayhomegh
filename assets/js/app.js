@@ -1,35 +1,10 @@
-/* StayHome GH — static preview behaviour.
-   Search/filter run fully in the browser. Account, saving and
-   contact actions are placeholders: they show a clear note that
-   they arrive with the database version. Nothing is submitted. */
+/* StayHome GH — static test version behaviour.
+   Search/filter, sign-up/log-in, listing upload, profiles, saving,
+   viewing requests, alerts and notifications all run in the browser
+   on localStorage. No network, no backend — everything runs in this browser. */
 
 function esc(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-/* Browser-local auth (test version, no backend).
-   Accounts live in localStorage under shgh_accounts_v1, keyed by
-   lowercase email. The session is just the signed-in email. */
-var SHGH_ACCOUNTS_KEY = "shgh_accounts_v1";
-var SHGH_SESSION_KEY = "shgh_session_v1";
-
-function shghLoadAccounts() {
-  try {
-    var raw = localStorage.getItem(SHGH_ACCOUNTS_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch (e) { return {}; }
-}
-
-function shghSessionEmail() {
-  try { return localStorage.getItem(SHGH_SESSION_KEY) || ""; }
-  catch (e) { return ""; }
-}
-
-function shghCurrentAccount() {
-  var email = shghSessionEmail();
-  if (!email) return null;
-  var acc = shghLoadAccounts()[email];
-  return acc || null;
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function renderHeaderAuth() {
@@ -49,15 +24,54 @@ function renderHeaderAuth() {
   });
 }
 
+/* Downscale an uploaded image to a small JPEG data URL so it fits
+   in localStorage. Returns a Promise of the data URL (or ""). */
+function shghReadPhotoFile(file) {
+  return new Promise(function (resolve) {
+    if (!file) return resolve("");
+    if (!file.type || file.type.indexOf("image/") !== 0) return resolve("");
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1000;
+        var w = img.width, h = img.height;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        if (h > max) { w = Math.round(w * max / h); h = max; }
+        var c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        try { resolve(c.toDataURL("image/jpeg", 0.8)); }
+        catch (e) { resolve(""); }
+      };
+      img.onerror = function () { resolve(""); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { resolve(""); };
+    reader.readAsDataURL(file);
+  });
+}
+
 function listingCard(l) {
-  var a = agentById(l.agentId);
-  var badges = '<span class="badge sample">Sample listing</span><span class="badge type">' + typeLabel(l) + '</span>';
+  var a = l.agentId ? agentById(l.agentId) : null;
+  var acc = shghCurrentAccount();
+  var mine = !!(l.ownerEmail && acc && l.ownerEmail === acc.email);
+  var badges = "";
+  if (mine) badges += '<span class="badge mine">Your listing</span>';
+  else if (l.sample === false) badges += '<span class="badge mine">Your listing</span>';
+  else badges += '<span class="badge sample">Sample listing</span>';
+  badges += '<span class="badge type">' + typeLabel(l) + '</span>';
   if (l.verified) badges += '<span class="badge verified">Verified listing</span>';
   var size = l.type === "land" ? "Residential plot" : l.beds + " bed" + (l.beds > 1 ? "s" : "") + " · " + l.baths + " bath";
-  var lister = a ? a.name : "—";
+  var lister = a ? a.name : (l.ownerName || "—");
   if (a && a.verified) lister += " (verified)";
+  if (mine) lister += " (you)";
+  var thumb = l.img
+    ? '<div class="thumb"><img src="' + l.img + '" alt="' + esc(l.title) + '" loading="lazy"></div>'
+    : '<div class="thumb"><div class="thumb-ph">🏠</div></div>';
+  var saved = shghIsSaved(l.id);
   return '<article class="card">'
-    + '<a href="listing.html?id=' + l.id + '"><div class="thumb"><img src="' + l.img + '" alt="' + esc(l.title) + '" loading="lazy"></div></a>'
+    + '<a href="listing.html?id=' + l.id + '">' + thumb + '</a>'
     + '<div class="body"><div class="badges">' + badges + '</div>'
     + '<div class="price">' + priceOf(l) + ' <span>' + (l.priceSuffix || "") + '</span></div>'
     + '<h3><a href="listing.html?id=' + l.id + '" style="color:inherit">' + esc(l.title) + '</a></h3>'
@@ -65,6 +79,9 @@ function listingCard(l) {
     + '<p class="muted small">' + esc(l.blurb) + '</p>'
     + '<div class="spacer"></div>'
     + '<div class="foot"><span class="small muted">Listed by ' + esc(lister) + '</span><a href="listing.html?id=' + l.id + '">View details</a></div>'
+    + '<div class="foot" style="margin-top:6px"><button class="save-btn' + (saved ? " saved" : "") + '" type="button" data-save="' + l.id + '">' + (saved ? "♥ Saved" : "♡ Save") + '</button>'
+    + (mine ? '<button class="save-btn" type="button" data-del-listing="' + l.id + '">Delete</button>' : "")
+    + '</div>'
     + '</div></article>';
 }
 
@@ -85,26 +102,14 @@ function applyBrowse() {
   var onlyVerified = p.verified === "1";
   var onlyVLister = p.vlister === "1";
   var agent = p.agent || "";
+  var owner = p.owner || "";
 
-  var out = LISTINGS.filter(function (l) {
-    if (type !== "all") {
-      if (type === "sale" && l.type !== "sale") return false;
-      if (type === "rent" && l.type !== "rent") return false;
-      if (type === "land" && l.type !== "land") return false;
-    }
-    if (agent && l.agentId !== agent) return false;
-    if (q) {
-      var hay = (l.title + " " + l.area + " " + l.city + " " + l.region + " " + l.kind).toLowerCase();
-      if (hay.indexOf(q) === -1) return false;
-    }
-    if (min !== null && !isNaN(min) && l.price < min) return false;
-    if (max !== null && !isNaN(max) && l.price > max) return false;
-    if (onlyVerified && !l.verified) return false;
-    if (onlyVLister) {
-      var a = agentById(l.agentId);
-      if (!a || !a.verified) return false;
-    }
-    return true;
+  var out = allListings().filter(function (l) {
+    return shghListingMatches(l, { type: type, q: q, min: min, max: max })
+      && (!agent || l.agentId === agent)
+      && (!owner || l.ownerEmail === owner)
+      && (!onlyVerified || l.verified)
+      && (!onlyVLister || (function () { var a = agentById(l.agentId); return a && a.verified; })());
   });
 
   if (sort === "price-asc") out.sort(function (a, b) { return a.price - b.price; });
@@ -112,10 +117,20 @@ function applyBrowse() {
 
   var grid = document.getElementById("results");
   var count = document.getElementById("resultsCount");
-  var countText = out.length + (out.length === 1 ? " place found" : " places found") + " · all samples";
+  var mineCount = 0;
+  var acc = shghCurrentAccount();
+  out.forEach(function (l) { if (l.ownerEmail && acc && l.ownerEmail === acc.email) mineCount++; });
+  var countText = out.length + (out.length === 1 ? " place found" : " places found");
+  if (mineCount) countText += " · includes " + mineCount + " of yours";
+  else if (shghUserListings().length) countText += " · samples and your listings";
+  else countText += " · all samples";
   if (agent) {
     var ag = agentById(agent);
     countText = "Places by " + (ag ? ag.name : "this lister") + " · " + countText;
+  }
+  if (owner) {
+    var prof = shghGetProfile(owner);
+    countText = "Places by " + (prof ? prof.name : owner) + " · " + countText;
   }
   if (count) count.textContent = countText;
   if (grid) {
@@ -138,19 +153,39 @@ function renderDetail() {
   var root = document.getElementById("detailRoot");
   if (!root) return;
   var id = params().id;
-  var l = null;
-  for (var i = 0; i < LISTINGS.length; i++) if (LISTINGS[i].id === id) l = LISTINGS[i];
+  var l = shghFindListing(id);
   if (!l) {
     root.innerHTML = '<div class="empty"><h3>That listing was not found</h3><p>It may have been removed, or the link is wrong.</p><p><a href="browse.html">Back to browse</a></p></div>';
     return;
   }
-  var a = agentById(l.agentId);
-  var badges = '<span class="badge sample">Sample listing</span><span class="badge type">' + typeLabel(l) + '</span>';
+  var a = l.agentId ? agentById(l.agentId) : null;
+  var acc = shghCurrentAccount();
+  var mine = !!(l.ownerEmail && acc && l.ownerEmail === acc.email);
+  var prof = l.ownerEmail ? shghGetProfile(l.ownerEmail) : null;
+  var badges = "";
+  if (mine) badges += '<span class="badge mine">Your listing</span>';
+  else if (l.sample === false) badges += '<span class="badge mine">Your listing</span>';
+  else badges += '<span class="badge sample">Sample listing</span>';
+  badges += '<span class="badge type">' + typeLabel(l) + '</span>';
   if (l.verified) badges += '<span class="badge verified">Verified listing</span>';
   var size = l.type === "land" ? "Residential plot" : l.beds + " bedroom" + (l.beds > 1 ? "s" : "") + " · " + l.baths + " bathroom" + (l.baths > 1 ? "s" : "");
-  var feats = l.features.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("");
+  var feats = (l.features || []).map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("");
+  var listerName = a ? a.name : (l.ownerName || "—");
+  var listerBio = a ? a.bio : (prof ? (prof.bio || "") : "");
+  var listerAreas = a ? a.areas : (prof ? (prof.areas || "") : "");
+  var listerVerified = a ? a.verified : false;
+  var listerPhone = prof ? (prof.phone || "") : "";
+  var photo = l.img
+    ? '<div class="photo"><img src="' + l.img + '" alt="' + esc(l.title) + '"></div>'
+    : '<div class="photo"><div class="thumb-ph" style="border-radius:14px">🏠</div></div>';
+  var saved = shghIsSaved(l.id);
+  var wa = "";
+  if (listerPhone) {
+    var digits = listerPhone.replace(/[^0-9]/g, "");
+    if (digits) wa = '<p style="margin-top:10px"><a class="btn block" href="https://wa.me/' + digits + '?text=' + encodeURIComponent("Hi, I saw your listing on StayHome GH: " + l.title) + '">Chat on WhatsApp</a></p>';
+  }
   root.innerHTML =
-    '<div><div class="photo"><img src="' + l.img + '" alt="' + esc(l.title) + '"></div>'
+    '<div>' + photo
     + '<div class="badges" style="margin-top:14px">' + badges + '</div>'
     + '<h1>' + esc(l.title) + '</h1>'
     + '<p class="muted">' + esc(l.area) + ', ' + esc(l.city) + ' · ' + esc(l.region) + '</p>'
@@ -161,54 +196,481 @@ function renderDetail() {
     + '<div class="fact"><b>' + (l.verified ? "Verified" : "Not verified") + '</b><span>Listing check</span></div>'
     + '</div>'
     + '<h2>About this place</h2><p>' + esc(l.blurb) + '</p>'
-    + '<p class="illus-note">Photo is an AI illustration of a sample listing, not a photo of a real home.</p>'
-    + '<h2 style="margin-top:18px">What it has</h2><ul>' + feats + '</ul></div>'
-    + '<div class="side"><div class="panel"><h3>Listed by ' + esc(a ? a.name : "—") + '</h3>'
-    + '<p class="muted small">' + esc(a ? a.bio : "") + '</p>'
-    + '<p class="small">Areas: ' + esc(a ? a.areas : "") + '</p>'
-    + '<p>' + (a && a.verified ? '<span class="badge verified">Verified lister</span>' : '<span class="badge">Lister not verified</span>') + '</p>'
+    + (l.img && l.sample !== false ? '<p class="illus-note">Photo is an AI illustration of a sample listing, not a photo of a real home.</p>' : "")
+    + (feats ? '<h2 style="margin-top:18px">What it has</h2><ul>' + feats + '</ul>' : "") + '</div>'
+    + '<div class="side"><div class="panel"><h3>Listed by ' + esc(listerName) + (mine ? " (you)" : "") + '</h3>'
+    + '<p class="muted small">' + esc(listerBio) + '</p>'
+    + (listerAreas ? '<p class="small">Areas: ' + esc(listerAreas) + '</p>' : "")
+    + '<p>' + (listerVerified ? '<span class="badge verified">Verified lister</span>' : '<span class="badge">Lister not verified</span>') + '</p>'
+    + wa
     + '<p style="margin-top:10px"><a class="btn block" href="agents.html">See all agents</a></p></div>'
     + '<div class="panel"><h3>Contact the lister</h3>'
-    + '<form class="demo-form"><label for="cName">Your name</label><input id="cName" required>'
+    + '<form id="cForm"><label for="cName">Your name</label><input id="cName" required value="' + esc(acc ? acc.name : "") + '">'
     + '<label for="cPhone">Phone or WhatsApp</label><input id="cPhone" required>'
     + '<label for="cMsg">Message</label><textarea id="cMsg" placeholder="Hi, I would like to view this place."></textarea>'
     + '<p style="margin-top:14px"><button class="btn block" type="submit">Send message</button></p></form>'
-    + '<div class="notice info form-note" hidden>Thanks — but messages are not sent in this preview. Contact and viewing requests arrive with the database version.</div></div>'
-    + '<div class="panel"><button class="btn light block demo-save" type="button">Save this place</button>'
-    + '<p class="save-note small muted" hidden>Saving arrives with the database version — sign in will keep your saved places.</p></div>'
+    + '<div class="notice info form-note" id="cDone" hidden></div></div>'
+    + '<div class="panel"><h3>Request a viewing</h3>'
+    + '<form id="vForm"><label for="vName">Your name</label><input id="vName" required value="' + esc(acc ? acc.name : "") + '">'
+    + '<label for="vPhone">Phone or WhatsApp</label><input id="vPhone" required>'
+    + '<label for="vDate">Preferred date</label><input id="vDate" type="date" required>'
+    + '<label for="vTime">Preferred time</label><input id="vTime" type="time">'
+    + '<label for="vMsg">Message (optional)</label><textarea id="vMsg" placeholder="Anything the lister should know?"></textarea>'
+    + '<p style="margin-top:14px"><button class="btn block" type="submit">Request viewing</button></p></form>'
+    + '<div class="notice info form-note" id="vDone" hidden></div></div>'
+    + '<div class="panel"><button class="save-btn' + (saved ? " saved" : "") + '" type="button" data-save="' + l.id + '" style="width:100%">' + (saved ? "♥ Saved" : "♡ Save this place") + '</button>'
+    + (mine ? '<p style="margin-top:10px"><button class="save-btn" type="button" data-del-listing="' + l.id + '" style="width:100%">Delete this listing</button></p>' : "")
+    + '<p class="small muted" style="margin-top:10px">Saved places live in this browser. They do not follow you to another device yet.</p></div>'
     + '</div>';
-  wireDemo(root);
+
+  var cForm = document.getElementById("cForm");
+  if (cForm) cForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var msgs = shghLoad(SHGH_MESSAGES_KEY, []);
+    msgs.unshift({
+      id: shghUid("m"), listingId: l.id, listingTitle: l.title,
+      ownerEmail: l.ownerEmail || "", ownerName: listerName,
+      name: document.getElementById("cName").value.trim(),
+      phone: document.getElementById("cPhone").value.trim(),
+      message: document.getElementById("cMsg").value.trim(),
+      createdAt: Date.now()
+    });
+    shghSave(SHGH_MESSAGES_KEY, msgs);
+    shghAddNotif("Message sent", "Your message about " + l.title + " is saved in this browser.", "dashboard.html");
+    if (l.ownerEmail) shghAddNotif("New enquiry on " + l.title, document.getElementById("cName").value.trim() + " asked about your listing.", "dashboard.html");
+    var done = document.getElementById("cDone");
+    done.textContent = "Message saved in this browser. The lister will see it in their dashboard here.";
+    done.hidden = false;
+    cForm.reset();
+    if (acc) document.getElementById("cName").value = acc.name;
+  });
+
+  var vForm = document.getElementById("vForm");
+  if (vForm) vForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = document.getElementById("vName").value.trim();
+    var phone = document.getElementById("vPhone").value.trim();
+    var date = document.getElementById("vDate").value;
+    var time = document.getElementById("vTime").value;
+    var msg = document.getElementById("vMsg").value.trim();
+    shghAddViewing({
+      id: shghUid("vw"), listingId: l.id, listingTitle: l.title,
+      ownerEmail: l.ownerEmail || "", ownerName: listerName,
+      requesterEmail: acc ? acc.email : "", requesterName: name, phone: phone,
+      date: date, time: time, message: msg, createdAt: Date.now()
+    });
+    shghAddNotif("Viewing requested", "You asked to view " + l.title + (date ? " on " + date : "") + ".", "dashboard.html");
+    if (l.ownerEmail) shghAddNotif("New viewing request", name + " wants to view " + l.title + (date ? " on " + date : "") + ".", "dashboard.html");
+    var done = document.getElementById("vDone");
+    done.textContent = "Viewing requested. It is saved in this browser and shows in your dashboard.";
+    done.hidden = false;
+    vForm.reset();
+    if (acc) document.getElementById("vName").value = acc.name;
+  });
 }
 
-function wireDemo(scope) {
-  scope = scope || document;
-  scope.querySelectorAll("form.demo-form").forEach(function (f) {
-    f.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var note = f.parentElement.querySelector(".form-note");
-      if (note) { note.hidden = false; note.scrollIntoView({ block: "nearest" }); }
+/* --- agents page: samples + profiles created in this browser --- */
+function agentCardHtml(p) {
+  var isUser = !!p.email;
+  var av = p.photo
+    ? '<div class="avatar" style="padding:0;overflow:hidden"><img src="' + p.photo + '" alt="' + esc(p.name) + '"></div>'
+    : '<div class="avatar ' + (p.colour || "") + '">' + esc(initials(p.name)) + '</div>';
+  var badges = "";
+  if (p.verified) badges += '<span class="badge verified">Verified lister</span> ';
+  badges += isUser ? '<span class="badge mine">Your profile</span>' : '<span class="badge sample">Sample</span>';
+  var profileHref = isUser ? ("agent.html?u=" + encodeURIComponent(p.email)) : ("agent.html?id=" + p.id);
+  var listingsHref = isUser ? ("browse.html?owner=" + encodeURIComponent(p.email)) : ("browse.html?agent=" + p.id);
+  return '<div class="agent-card">' + av + '<div class="who">'
+    + '<h3>' + esc(p.name) + '</h3>'
+    + '<p class="muted small">' + esc(p.roleLabel || "Agent") + ' · ' + esc(p.city || "") + (p.region ? ", " + esc(p.region) : "") + '</p>'
+    + '<p>' + badges + '</p>'
+    + (p.bio ? '<p class="small">' + esc(p.bio) + '</p>' : "")
+    + (p.areas ? '<p class="small muted">Areas: ' + esc(p.areas) + '</p>' : "")
+    + (p.phone ? '<p class="small muted">Phone: ' + esc(p.phone) + '</p>' : "")
+    + '<p><a href="' + profileHref + '">View profile</a> · <a href="' + listingsHref + '">View listings</a></p>'
+    + '</div></div>';
+}
+function renderAgents() {
+  var grid = document.getElementById("agentGrid");
+  if (!grid) return;
+  var acc = shghCurrentAccount();
+  var items = AGENTS.map(function (a) {
+    return { id: a.id, name: a.name, roleLabel: "Agent", city: a.city, region: a.region, bio: a.bio, areas: a.areas, phone: "", photo: "", colour: a.colour || "", verified: a.verified, email: "" };
+  });
+  shghAllUserProfiles().forEach(function (pr) {
+    items.push({
+      email: pr.email, name: pr.name, roleLabel: pr.role === "landlord" ? "Landlord" : "Agent",
+      city: pr.city || "", region: pr.region || "", bio: pr.bio || "", areas: pr.areas || "",
+      phone: pr.phone || "", photo: pr.photo || "", colour: pr.colour || "", verified: false
     });
   });
-  scope.querySelectorAll(".demo-save").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var note = b.parentElement.querySelector(".save-note");
-      if (note) note.hidden = false;
+  grid.innerHTML = items.map(agentCardHtml).join("");
+  var acc2 = shghCurrentAccount();
+  var note = document.getElementById("agentNote");
+  if (note) {
+    if (acc2) {
+      var has = !!shghGetProfile(acc2.email);
+      note.innerHTML = has
+        ? 'Your profile is live in this browser. <a href="profile.html">Edit your profile</a> · <a href="dashboard.html">Go to your dashboard</a>'
+        : 'You are signed in as ' + esc(acc2.name) + '. <a href="profile.html">Create your agent profile</a> — it will show here in this browser.';
+    } else {
+      note.innerHTML = 'Are you an agent or landlord? <a href="signup.html?role=agent">Create an account</a>, then create your profile — it shows here in this browser.';
+    }
+  }
+}
+
+/* --- public agent profile page --- */
+function renderAgentPage() {
+  var root = document.getElementById("agentRoot");
+  if (!root) return;
+  var p = params();
+  var prof = null;
+  var listings = [];
+  var isUser = false;
+  if (p.u) {
+    prof = shghGetProfile(p.u);
+    if (prof) {
+      isUser = true;
+      listings = allListings().filter(function (l) { return l.ownerEmail === prof.email; });
+    }
+  } else if (p.id) {
+    var a = agentById(p.id);
+    if (a) {
+      prof = { name: a.name, role: "agent", bio: a.bio, areas: a.areas, phone: "", city: a.city, region: a.region, photo: "", colour: a.colour || "", verified: a.verified, email: "" };
+      listings = allListings().filter(function (l) { return l.agentId === a.id; });
+    }
+  }
+  if (!prof) {
+    root.innerHTML = '<div class="empty"><h3>That profile was not found</h3><p>It may have been removed, or the link is wrong.</p><p><a href="agents.html">Back to agents</a></p></div>';
+    return;
+  }
+  var acc = shghCurrentAccount();
+  var mine = !!(prof.email && acc && prof.email === acc.email);
+  var av = prof.photo
+    ? '<div class="avatar" style="padding:0;overflow:hidden;width:84px;height:84px;font-size:1.8rem"><img src="' + prof.photo + '" alt="' + esc(prof.name) + '"></div>'
+    : '<div class="avatar ' + (prof.colour || "") + '" style="width:84px;height:84px;font-size:1.8rem">' + esc(initials(prof.name)) + '</div>';
+  var badges = "";
+  if (prof.verified) badges += '<span class="badge verified">Verified lister</span> ';
+  badges += isUser ? (mine ? '<span class="badge mine">Your profile</span>' : '<span class="badge type">Agent profile</span>') : '<span class="badge sample">Sample</span>';
+  var wa = "";
+  if (prof.phone) {
+    var digits = prof.phone.replace(/[^0-9]/g, "");
+    if (digits) wa = '<p style="margin-top:10px"><a class="btn" href="https://wa.me/' + digits + '">Chat on WhatsApp</a></p>';
+  }
+  root.innerHTML =
+    '<div class="agent-card" style="margin-bottom:22px">' + av + '<div class="who">'
+    + '<h1 style="font-size:1.6rem">' + esc(prof.name) + '</h1>'
+    + '<p class="muted">' + esc(prof.role === "landlord" ? "Landlord" : "Agent") + ' · ' + esc(prof.city || "") + (prof.region ? ", " + esc(prof.region) : "") + '</p>'
+    + '<p>' + badges + '</p>'
+    + (prof.bio ? '<p>' + esc(prof.bio) + '</p>' : "")
+    + (prof.areas ? '<p class="small muted">Areas: ' + esc(prof.areas) + '</p>' : "")
+    + (prof.phone ? '<p class="small muted">Phone: ' + esc(prof.phone) + '</p>' : "")
+    + wa
+    + (mine ? '<p style="margin-top:10px"><a class="btn ghost" href="profile.html">Edit your profile</a></p>' : "")
+    + '</div></div>'
+    + '<div class="section-head"><h2>Listings by ' + esc(prof.name.split(" ")[0]) + '</h2></div>'
+    + (listings.length
+      ? '<div class="grid">' + listings.map(listingCard).join("") + '</div>'
+      : '<div class="empty"><h3>No listings yet</h3><p>' + esc(prof.name.split(" ")[0]) + ' has not listed a place in this browser yet.</p></div>');
+}
+
+/* --- my profile editor --- */
+function renderProfileForm() {
+  var form = document.getElementById("profileForm");
+  if (!form) return;
+  var acc = shghCurrentAccount();
+  var gate = document.getElementById("profileGate");
+  var wrap = document.getElementById("profileWrap");
+  if (!acc) {
+    if (gate) gate.hidden = false;
+    if (wrap) wrap.hidden = true;
+    return;
+  }
+  if (gate) gate.hidden = true;
+  if (wrap) wrap.hidden = false;
+  var pr = shghGetProfile(acc.email) || {};
+  var set = function (id, v) { var el = document.getElementById(id); if (el) el.value = v || ""; };
+  set("pfName", pr.name || acc.name);
+  set("pfBio", pr.bio || "");
+  set("pfAreas", pr.areas || "");
+  set("pfPhone", pr.phone || "");
+  set("pfCity", pr.city || "");
+  set("pfRegion", pr.region || "");
+  var roleNote = document.getElementById("pfRoleNote");
+  if (roleNote) roleNote.textContent = "Signed in as " + acc.name + " (" + (acc.role === "landlord" ? "Landlord" : acc.role === "agent" ? "Agent" : "Renter") + ").";
+  var prev = document.getElementById("pfPreview");
+  if (prev) {
+    prev.innerHTML = pr.photo
+      ? '<img src="' + pr.photo + '" alt="Profile photo" style="width:84px;height:84px;border-radius:50%;object-fit:cover">'
+      : '<div class="avatar ' + (pr.colour || shghColourFor(acc.email)) + '" style="width:84px;height:84px;font-size:1.8rem">' + esc(initials(pr.name || acc.name)) + '</div>';
+  }
+  var setup = document.getElementById("profileSetup");
+  if (setup && params().setup) setup.hidden = false;
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var file = document.getElementById("pfPhoto").files[0];
+    var photo = pr.photo || "";
+    if (file) {
+      try { photo = await shghReadPhotoFile(file); } catch (err) { photo = pr.photo || ""; }
+    }
+    var profile = {
+      email: acc.email,
+      name: document.getElementById("pfName").value.trim() || acc.name,
+      role: acc.role,
+      bio: document.getElementById("pfBio").value.trim(),
+      areas: document.getElementById("pfAreas").value.trim(),
+      phone: document.getElementById("pfPhone").value.trim(),
+      city: document.getElementById("pfCity").value.trim(),
+      region: document.getElementById("pfRegion").value.trim(),
+      photo: photo,
+      colour: pr.colour || shghColourFor(acc.email),
+      verified: false,
+      updatedAt: Date.now()
+    };
+    shghSaveProfile(acc.email, profile);
+    shghAddNotif("Your profile is live", "Your " + (acc.role === "landlord" ? "landlord" : "agent") + " profile now shows on the Agents page.", "agent.html?u=" + encodeURIComponent(acc.email));
+    window.location.href = "agent.html?u=" + encodeURIComponent(acc.email);
+  });
+}
+
+/* --- dashboard --- */
+function renderDashboard() {
+  var root = document.getElementById("dashRoot");
+  if (!root) return;
+  var acc = shghCurrentAccount();
+  if (!acc) {
+    root.innerHTML = '<div class="empty"><h3>Sign in to see your dashboard</h3><p>Your places, saved homes, viewing requests and alerts live here — in this browser.</p><p><a class="btn" href="login.html">Log in</a> &nbsp; <a class="btn ghost" href="signup.html">Sign up</a></p></div>';
+    return;
+  }
+  var email = acc.email;
+  var role = acc.role || "renter";
+  var myListings = shghUserListings().filter(function (l) { return l.ownerEmail === email; });
+  var received = shghViewings().filter(function (v) { return v.ownerEmail === email; });
+  var sent = shghViewings().filter(function (v) { return v.requesterEmail === email; });
+  var saved = allListings().filter(function (l) { return shghIsSaved(l.id); });
+  shghSeedAlertsFor(email);
+  var alerts = shghAlerts();
+  var prof = shghGetProfile(email);
+
+  var h = '<div class="section-head"><p class="eyebrow">Dashboard</p><h2>Welcome back, ' + esc(acc.name.split(" ")[0]) + '</h2>'
+    + '<p>' + (role === "agent" ? "Agent" : role === "landlord" ? "Landlord" : "Renter") + ' · ' + esc(email) + ' · everything below is saved in this browser.</p></div>';
+
+  if (role === "landlord" || role === "agent") {
+    h += '<div class="dash-sec"><h3>My places (' + myListings.length + ')</h3>';
+    if (myListings.length) {
+      myListings.forEach(function (l) {
+        h += '<div class="dash-row"><span><strong>' + esc(l.title) + '</strong><br><span class="small muted">' + priceOf(l) + ' ' + (l.priceSuffix || "") + ' · ' + esc(l.area) + ', ' + esc(l.city) + '</span></span>'
+          + '<span><a class="btn small ghost" href="listing.html?id=' + l.id + '">View</a> '
+          + '<button class="btn small" type="button" data-del-listing="' + l.id + '">Delete</button></span></div>';
+      });
+    } else {
+      h += '<p class="muted">You have not listed a place yet.</p>';
+    }
+    h += '<p style="margin-top:12px"><a class="btn" href="list-property.html">List a property</a></p></div>';
+
+    h += '<div class="dash-sec"><h3>Viewing requests received (' + received.length + ')</h3>';
+    if (received.length) {
+      received.forEach(function (v) {
+        h += '<div class="dash-row"><span><strong>' + esc(v.requesterName) + '</strong> · ' + esc(v.phone || "") + '<br><span class="small muted">' + esc(v.listingTitle) + ' · ' + esc(v.date || "no date") + (v.time ? " " + esc(v.time) : "") + (v.message ? ' · "' + esc(v.message) + '"' : "") + '</span></span>'
+          + '<span><a class="btn small ghost" href="listing.html?id=' + v.listingId + '">View listing</a></span></div>';
+      });
+    } else {
+      h += '<p class="muted">Nobody has asked to view your places yet.</p>';
+    }
+    h += '</div>';
+
+    h += '<div class="dash-sec"><h3>My profile</h3>';
+    if (prof) {
+      h += '<p><strong>' + esc(prof.name) + '</strong> · ' + esc(prof.city || "") + (prof.areas ? '<br><span class="small muted">Areas: ' + esc(prof.areas) + '</span>' : "") + (prof.phone ? '<br><span class="small muted">Phone: ' + esc(prof.phone) + '</span>' : "") + '</p>'
+        + '<p style="margin-top:10px"><a class="btn ghost" href="profile.html">Edit your profile</a> &nbsp; <a class="btn ghost" href="agent.html?u=' + encodeURIComponent(email) + '">View public profile</a></p>';
+    } else {
+      h += '<p class="muted">You have not created your profile yet.</p><p style="margin-top:10px"><a class="btn" href="profile.html">Create your profile</a></p>';
+    }
+    h += '</div>';
+  }
+
+  if (sent.length) {
+    h += '<div class="dash-sec"><h3>Viewing requests you sent (' + sent.length + ')</h3>';
+    sent.forEach(function (v) {
+      h += '<div class="dash-row"><span><strong>' + esc(v.listingTitle) + '</strong><br><span class="small muted">' + esc(v.date || "no date") + (v.time ? " " + esc(v.time) : "") + ' · to ' + esc(v.ownerName || "the lister") + '</span></span>'
+        + '<span><a class="btn small ghost" href="listing.html?id=' + v.listingId + '">View listing</a></span></div>';
     });
+    h += '</div>';
+  }
+
+  h += '<div class="dash-sec"><h3>Saved places (' + saved.length + ')</h3>';
+  if (saved.length) {
+    h += '<div class="grid">' + saved.map(listingCard).join("") + '</div>';
+  } else {
+    h += '<p class="muted">Nothing saved yet. Tap the heart on any place to keep it here.</p><p style="margin-top:10px"><a class="btn ghost" href="browse.html">Browse places</a></p>';
+  }
+  h += '</div>';
+
+  if (role === "renter" || alerts.length) {
+    h += '<div class="dash-sec"><h3>Search alerts (' + alerts.length + ')</h3>';
+    if (alerts.length) {
+      alerts.forEach(function (a) {
+        h += '<div class="dash-row"><span><strong>' + esc(shghAlertLabel(a)) + '</strong><br><span class="small muted">' + shghCountForAlert(a) + ' matching place(s) right now</span></span>'
+          + '<span><a class="btn small ghost" href="browse.html?q=' + encodeURIComponent(a.q || "") + '&type=' + (a.type || "all") + (a.min ? "&min=" + a.min : "") + (a.max ? "&max=" + a.max : "") + '">View matches</a> '
+          + '<button class="btn small" type="button" data-del-alert="' + a.id + '">Delete</button></span></div>';
+      });
+    } else {
+      h += '<p class="muted">No alerts yet. Save a search from the Browse page and new matches will show here.</p><p style="margin-top:10px"><a class="btn ghost" href="browse.html">Browse places</a></p>';
+    }
+    h += '</div>';
+  }
+  root.innerHTML = h;
+}
+
+/* --- saved page --- */
+function renderSaved() {
+  var grid = document.getElementById("savedGrid");
+  if (!grid) return;
+  var saved = allListings().filter(function (l) { return shghIsSaved(l.id); });
+  var count = document.getElementById("savedCount");
+  if (count) count.textContent = saved.length + (saved.length === 1 ? " place saved" : " places saved") + " in this browser";
+  grid.innerHTML = saved.length
+    ? saved.map(listingCard).join("")
+    : '<div class="empty"><h3>Nothing saved yet</h3><p>Tap the heart on any place to keep it here.</p><p><a href="browse.html">Browse places</a></p></div>';
+}
+
+/* --- list-a-property form --- */
+function wireListForm() {
+  var form = document.getElementById("lpForm");
+  if (!form) return;
+  var acc = shghCurrentAccount();
+  var gate = document.getElementById("lpGate");
+  if (!acc) {
+    if (gate) gate.hidden = false;
+    var btn = form.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    return;
+  }
+  if (gate) gate.hidden = true;
+  var typeSel = document.getElementById("lpType");
+  var bedsRow = document.getElementById("lpBedsRow");
+  var syncType = function () {
+    if (bedsRow) bedsRow.style.display = typeSel.value === "land" ? "none" : "";
+  };
+  if (typeSel) { typeSel.addEventListener("change", syncType); syncType(); }
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var title = document.getElementById("lpTitle").value.trim();
+    var type = typeSel.value;
+    var area = document.getElementById("lpArea").value.trim();
+    var city = document.getElementById("lpCity").value.trim();
+    var region = document.getElementById("lpRegion").value.trim();
+    var price = parseFloat(document.getElementById("lpPrice").value);
+    var beds = type === "land" ? 0 : parseInt(document.getElementById("lpBeds").value, 10);
+    var baths = type === "land" ? 0 : parseInt(document.getElementById("lpBaths").value, 10);
+    var desc = document.getElementById("lpDesc").value.trim();
+    var err = document.getElementById("lpError");
+    if (!title || !area || !city || isNaN(price) || price < 0) {
+      if (err) { err.textContent = "Please fill in the title, area, city and a valid price."; err.hidden = false; }
+      return;
+    }
+    var img = "";
+    var file = document.getElementById("lpPhoto").files[0];
+    if (file) {
+      try { img = await shghReadPhotoFile(file); } catch (err2) { img = ""; }
+    }
+    if (!img) {
+      var pick = document.querySelector('input[name="lpPick"]:checked');
+      if (pick) img = pick.value;
+    }
+    var kind = type === "land" ? "Land" : (beds <= 1 ? "Apartment" : "House");
+    var listing = {
+      id: shghUid("u"),
+      title: title,
+      type: type,
+      kind: kind,
+      area: area,
+      city: city,
+      region: region,
+      price: price,
+      priceText: shghFormatPrice(price),
+      priceSuffix: type === "rent" ? "/month" : "",
+      beds: beds || 0,
+      baths: baths || 0,
+      img: img,
+      verified: false,
+      sample: false,
+      mine: true,
+      agentId: "",
+      ownerEmail: acc.email,
+      ownerName: acc.name,
+      blurb: desc || title,
+      features: [],
+      createdAt: Date.now()
+    };
+    try {
+      shghAddUserListing(listing);
+    } catch (err3) {
+      if (err) { err.textContent = "This browser could not save the listing (storage is full). Try a smaller photo or pick a sample photo."; err.hidden = false; }
+      return;
+    }
+    shghAddNotif("Your listing is live", title + " now shows in Browse in this browser.", "listing.html?id=" + listing.id);
+    var all = shghLoad(SHGH_ALERTS_KEY, {});
+    Object.keys(all).forEach(function (em) {
+      (all[em] || []).forEach(function (a) {
+        if (shghListingMatches(listing, a)) {
+          shghAddNotif("New match for your saved search", title + " matches your saved search.", "listing.html?id=" + listing.id);
+        }
+      });
+    });
+    window.location.href = "listing.html?id=" + listing.id;
   });
 }
 
 document.addEventListener("DOMContentLoaded", function () {
   renderHeaderAuth();
+  shghInitBell();
+  shghInitNavAuth();
 
   var btn = document.getElementById("menuBtn");
   var nav = document.getElementById("mainNav");
   if (btn && nav) btn.addEventListener("click", function () { nav.classList.toggle("open"); });
 
-  // featured listings on home
-  var feat = document.getElementById("featured");
-  if (feat) feat.innerHTML = LISTINGS.map(listingCard).join("");
+  /* save / unsave hearts (delegated, works on every page) */
+  document.addEventListener("click", function (e) {
+    var saveBtn = e.target.closest ? e.target.closest("[data-save]") : null;
+    if (saveBtn) {
+      var id = saveBtn.getAttribute("data-save");
+      var now = shghToggleSaved(id);
+      document.querySelectorAll('[data-save="' + id + '"]').forEach(function (x) {
+        x.classList.toggle("saved", now);
+        x.innerHTML = now ? "♥ Saved" : "♡ Save";
+        if (x.classList.contains("save-btn") && x.closest(".panel")) x.innerHTML = now ? "♥ Saved" : "♡ Save this place";
+      });
+      if (document.getElementById("savedGrid")) renderSaved();
+      return;
+    }
+    var delBtn = e.target.closest ? e.target.closest("[data-del-listing]") : null;
+    if (delBtn) {
+      var delId = delBtn.getAttribute("data-del-listing");
+      var l = shghFindListing(delId);
+      if (l && window.confirm("Delete \"" + l.title + "\"? This cannot be undone.")) {
+        shghDeleteUserListing(delId);
+        shghAddNotif("Listing deleted", l.title + " was removed.", "dashboard.html");
+        if (document.getElementById("dashRoot")) renderDashboard();
+        else if (document.getElementById("detailRoot")) window.location.href = "dashboard.html";
+        else if (document.getElementById("results")) applyBrowse();
+        else if (document.getElementById("featured")) document.getElementById("featured").innerHTML = allListings().map(listingCard).join("");
+      }
+      return;
+    }
+    var delAlert = e.target.closest ? e.target.closest("[data-del-alert]") : null;
+    if (delAlert) {
+      shghDeleteAlert(delAlert.getAttribute("data-del-alert"));
+      renderDashboard();
+    }
+  });
 
-  // browse page
+  /* featured listings on home */
+  var feat = document.getElementById("featured");
+  if (feat) feat.innerHTML = allListings().map(listingCard).join("");
+
+  /* browse page */
   if (document.getElementById("results")) {
     applyBrowse();
     var form = document.getElementById("filterForm");
@@ -226,6 +688,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (document.getElementById("fVerified").checked) q.set("verified", "1");
         if (document.getElementById("fVLister").checked) q.set("vlister", "1");
         var ag = params().agent; if (ag) q.set("agent", ag);
+        var ow = params().owner; if (ow) q.set("owner", ow);
         window.location.search = q.toString();
       });
       document.querySelectorAll(".tab[data-type]").forEach(function (t) {
@@ -236,17 +699,82 @@ document.addEventListener("DOMContentLoaded", function () {
         });
       });
     }
+    var saveBtn = document.getElementById("saveSearchBtn");
+    if (saveBtn) saveBtn.addEventListener("click", function () {
+      var note = document.getElementById("saveSearchNote");
+      var acc2 = shghCurrentAccount();
+      if (!acc2) {
+        if (note) { note.textContent = "Sign in to save this search."; note.hidden = false; }
+        return;
+      }
+      var p = params();
+      var alert = {
+        id: shghUid("al"), email: acc2.email,
+        q: (p.q || "").trim(), type: p.type || "all",
+        min: p.min || "", max: p.max || "", createdAt: Date.now()
+      };
+      var existing = shghAlerts().some(function (a) {
+        return a.q === alert.q && a.type === alert.type && a.min === alert.min && a.max === alert.max;
+      });
+      if (existing) {
+        if (note) { note.textContent = "This search is already saved."; note.hidden = false; }
+        return;
+      }
+      shghAddAlert(alert);
+      var n = shghCountForAlert(alert);
+      shghAddNotif("Search saved", "We will flag new places matching \"" + shghAlertLabel(alert) + "\" (" + n + " right now).", "dashboard.html");
+      if (note) { note.textContent = "Search saved — " + n + " matching place(s) right now. See it in your dashboard."; note.hidden = false; }
+      saveBtn.textContent = "Search saved ✓";
+    });
   }
 
-  // detail page
+  /* detail page */
   renderDetail();
 
-  // sign-up role preselect (?role=agent|landlord|renter)
+  /* agents page */
+  renderAgents();
+
+  /* public agent profile page */
+  renderAgentPage();
+
+  /* my profile editor */
+  renderProfileForm();
+
+  /* dashboard */
+  renderDashboard();
+
+  /* saved page */
+  renderSaved();
+
+  /* list-a-property form */
+  wireListForm();
+
+  /* support form */
+  var sForm = document.getElementById("sForm");
+  if (sForm) sForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var msgs = shghLoad(SHGH_SUPPORT_KEY, []);
+    msgs.unshift({
+      id: shghUid("s"),
+      name: document.getElementById("sName").value.trim(),
+      email: document.getElementById("sEmail").value.trim(),
+      message: document.getElementById("sMsg").value.trim(),
+      createdAt: Date.now()
+    });
+    shghSave(SHGH_SUPPORT_KEY, msgs);
+    shghAddNotif("Message sent to Support", "Your message is saved in this browser.", "support.html");
+    var note = sForm.parentElement.querySelector(".form-note");
+    if (note) {
+      note.textContent = "Thanks — your message is saved in this browser and shows as a notification.";
+      note.hidden = false;
+    }
+    sForm.reset();
+  });
+
+  /* sign-up role preselect (?role=agent|landlord|renter) */
   var role = params().role;
   if (role) {
     var r = document.querySelector('input[name="role"][value="' + role + '"]');
     if (r) r.checked = true;
   }
-
-  wireDemo(document);
 });

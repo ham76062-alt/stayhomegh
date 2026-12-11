@@ -1,6 +1,6 @@
-/* StayHome GH — sample data for the static preview.
+/* StayHome GH — sample data for the static test version.
    Every listing and agent below is a SAMPLE, badged as such on the site.
-   Real listings arrive with the database version. */
+   Places you list in this browser are saved in localStorage alongside them. */
 var LISTINGS = [
   {
     id: "osu-2bed",

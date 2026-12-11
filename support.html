@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7a3d'/%3E%3Ctext x='32' y='42' font-size='28' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3ESH%3C/text%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Support and FAQ — StayHome GH</title>
 <meta name="description" content="Questions about StayHome GH, the rental marketplace for Ghana. How searching, listing, verification and payments work.">
@@ -48,7 +49,7 @@
     </details>
     <details class="faq">
       <summary>How do I list my property?</summary>
-      <p>Create a landlord or agent account, then add your place with photos, price and details. Listings show in search after an admin approves them. In this static preview, accounts and listings arrive with the database version.</p>
+      <p>Create a landlord or agent account, then add your place with photos, price and details. It shows in search straight away in this browser.</p>
     </details>
     <details class="faq">
       <summary>I live abroad. Can I list property in Ghana?</summary>
@@ -60,9 +61,9 @@
     </details>
 
     <h2 style="margin-top:30px">Still need help?</h2>
-    <p class="muted">Send us a message. In this preview the form does not send anywhere yet — messages arrive with the database version.</p>
+    <p class="muted">Send us a message. It is saved in this browser and shows as a notification.</p>
     <div class="form" style="margin:18px 0 0">
-      <form class="demo-form">
+      <form id="sForm">
         <label for="sName">Your name</label>
         <input id="sName" required>
         <label for="sEmail">Email</label>
@@ -71,7 +72,7 @@
         <textarea id="sMsg" required></textarea>
         <p style="margin-top:14px"><button class="btn block" type="submit">Send message</button></p>
       </form>
-      <div class="notice info form-note" hidden>Thanks — but messages are not sent in this preview. Support messages arrive with the database version.</div>
+      <div class="notice info form-note" hidden></div>
     </div>
   </div>
 </section>
@@ -114,12 +115,13 @@
       </div>
     </div>
     <div class="foot-bottom">
-      <span>© 2026 StayHome GH — static preview. Listings shown are samples.</span>
+      <span>© 2026 StayHome GH — test version. Listings are saved in this browser.</span>
       <span>Prices in GH₵ only.</span>
     </div>
   </div>
 </footer>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/store.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>
