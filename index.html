@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StayHome GH — Find your place in Ghana</title>
+<meta name="description" content="StayHome GH is a rental marketplace for Ghana. Search rooms, homes and land for rent or sale across Accra, Kumasi, Takoradi, Cape Coast and Tamale.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap header-in">
+    <a class="brand" href="index.html"><span class="brand-mark">SH</span><span>StayHome GH<small>Find your place in Ghana</small></span></a>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+    <nav class="main" id="mainNav">
+      <a href="browse.html">Browse</a>
+      <a href="agents.html">Agents</a>
+      <a href="diaspora.html">Diaspora</a>
+      <a href="support.html">Support</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn ghost" href="login.html">Log in</a>
+      <a class="btn" href="signup.html">Sign up</a>
+      <a class="btn light" href="list-property.html">List your property</a>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow" style="color:#ffd9a0">Find your place in Ghana</p>
+      <h1>Rent, buy homes and land across Ghana</h1>
+      <p class="lede">Search rooms, homes and land for rent or sale. Contact agents and landlords directly to book viewings or ask for details. StayHome GH connects you — it does not process rent, deposits or purchase payments.</p>
+      <form class="searchbar" action="browse.html" method="get">
+        <input type="search" name="q" placeholder="Town, city or region (e.g. East Legon, Ashanti Region)" aria-label="Search by area">
+        <select name="type" aria-label="Listing type">
+          <option value="all">All types</option>
+          <option value="rent">Rent</option>
+          <option value="sale">Homes for sale</option>
+          <option value="land">Land</option>
+        </select>
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <div class="hero-quick">
+        <a href="browse.html?type=rent">Browse rentals</a>
+        <a href="agents.html">Find an agent</a>
+        <a href="list-property.html">List your property</a>
+      </div>
+    </div>
+    <div class="hero-img"><img src="assets/img/hero.jpg" alt="Houses in a Ghanaian neighbourhood at golden hour"></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Who it is for</p>
+      <h2>One marketplace, four ways in</h2>
+      <p>Whether you are looking for a room, listing a house, selling as an agent or managing property from abroad, you start here.</p>
+    </div>
+    <div class="role-grid">
+      <div class="role-card renters">
+        <div class="icon">🏠</div>
+        <h3>Renters</h3>
+        <p>Search rooms, homes and land across Ghana. Filter by budget, area and type, then contact the lister directly.</p>
+        <a class="btn" href="browse.html">Browse homes</a>
+      </div>
+      <div class="role-card landlords">
+        <div class="icon">🔑</div>
+        <h3>Landlords</h3>
+        <p>List a rental, a home for sale or a plot once, and manage enquiries and viewings from your dashboard.</p>
+        <a class="btn" href="list-property.html">List a property</a>
+      </div>
+      <div class="role-card agents">
+        <div class="icon">🤝</div>
+        <h3>Agents</h3>
+        <p>Build a profile, show the areas you cover, and pick up leads from renters and buyers.</p>
+        <a class="btn" href="signup.html?role=agent">Join as an agent</a>
+      </div>
+      <div class="role-card diaspora">
+        <div class="icon">✈️</div>
+        <h3>Diaspora families</h3>
+        <p>Own property in Ghana while you live abroad. List it, or follow it, from the UK, the US or anywhere.</p>
+        <a class="btn" href="diaspora.html">Manage from abroad</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2>From search to handshake, made simple</h2>
+      <p>StayHome GH is the connection layer — rentals, homes for sale and land across Ghana.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><h3>Create your account</h3><p>Sign up as a renter, landlord or agent.</p></div>
+      <div class="step"><div class="num">2</div><h3>Browse or list</h3><p>Search by area, budget and type — or add your own place.</p></div>
+      <div class="step"><div class="num">3</div><h3>Connect</h3><p>Message the lister or agent directly and arrange a viewing.</p></div>
+      <div class="step"><div class="num">4</div><h3>Close off-platform</h3><p>Agree terms and pay the owner directly. We never handle payments.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Featured places</p>
+      <h2>Sample listings</h2>
+      <p>These five sample places show how listings look. Real listings arrive with the database version.</p>
+    </div>
+    <div class="grid" id="featured"></div>
+    <p style="margin-top:18px"><a class="btn" href="browse.html">Browse all places</a></p>
+  </div>
+</section>
+
+<section class="disclaimer">
+  <div class="wrap"><strong>Good to know:</strong> StayHome GH is the connection layer between renters, buyers, landlords and agents. We do not process rent, deposits or purchase payments, and we do not do title checks. Always view a place and check its papers before you pay anyone anything.</div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h4>StayHome GH</h4>
+        <p>Find your place in Ghana.</p>
+        <p>Instagram: <a href="https://www.instagram.com/stayhomegh/">@stayhomegh</a></p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="browse.html">Browse homes</a></li>
+          <li><a href="agents.html">Agents and landlords</a></li>
+          <li><a href="diaspora.html">Diaspora</a></li>
+          <li><a href="support.html">Support and FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>For owners</h4>
+        <ul>
+          <li><a href="list-property.html">List your property</a></li>
+          <li><a href="signup.html">Create an account</a></li>
+          <li><a href="diaspora.html">Manage from abroad</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Account</h4>
+        <ul>
+          <li><a href="signup.html">Sign up</a></li>
+          <li><a href="login.html">Log in</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 StayHome GH — static preview. Listings shown are samples.</span>
+      <span>Prices in GH₵ only.</span>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

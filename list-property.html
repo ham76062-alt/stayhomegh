@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>List your property — StayHome GH</title>
+<meta name="description" content="List a rental, a home for sale or a plot of land on StayHome GH.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap header-in">
+    <a class="brand" href="index.html"><span class="brand-mark">SH</span><span>StayHome GH<small>Find your place in Ghana</small></span></a>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+    <nav class="main" id="mainNav">
+      <a href="browse.html">Browse</a>
+      <a href="agents.html">Agents</a>
+      <a href="diaspora.html">Diaspora</a>
+      <a href="support.html">Support</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn ghost" href="login.html">Log in</a>
+      <a class="btn" href="signup.html">Sign up</a>
+      <a class="btn light" href="list-property.html">List your property</a>
+    </div>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+    <div class="form">
+      <p class="eyebrow">For landlords and agents</p>
+      <h1 style="font-size:1.6rem">List your property</h1>
+      <p class="muted">Rent, homes for sale and land — one listing, seen across Ghana.</p>
+      <form class="demo-form">
+        <label for="lpTitle">Title</label>
+        <input id="lpTitle" required placeholder="e.g. 3-bedroom house in East Legon">
+        <label for="lpType">What are you listing?</label>
+        <select id="lpType">
+          <option value="rent">House or room for rent</option>
+          <option value="sale">House or apartment for sale</option>
+          <option value="land">Land or plot for sale</option>
+        </select>
+        <label for="lpArea">Area</label>
+        <input id="lpArea" required placeholder="e.g. Osu">
+        <label for="lpCity">Town or city</label>
+        <input id="lpCity" required placeholder="e.g. Accra">
+        <label for="lpPrice">Price (GH₵)</label>
+        <input id="lpPrice" type="number" min="0" required placeholder="e.g. 4500">
+        <label for="lpDesc">Tell renters or buyers about it</label>
+        <textarea id="lpDesc"></textarea>
+        <p style="margin-top:18px"><button class="btn block" type="submit">Submit listing</button></p>
+      </form>
+      <div class="notice warn form-note" hidden><strong>Listings are not published in this preview.</strong> Listing, approval and dashboards arrive with the database version. Nothing you typed was saved or sent anywhere.</div>
+      <p class="form-link">Need an account first? <a href="signup.html">Sign up</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="disclaimer">
+  <div class="wrap"><strong>Good to know:</strong> StayHome GH is the connection layer between renters, buyers, landlords and agents. We do not process rent, deposits or purchase payments, and we do not do title checks. Always view a place and check its papers before you pay anyone anything.</div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h4>StayHome GH</h4>
+        <p>Find your place in Ghana.</p>
+        <p>Instagram: <a href="https://www.instagram.com/stayhomegh/">@stayhomegh</a></p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="browse.html">Browse homes</a></li>
+          <li><a href="agents.html">Agents and landlords</a></li>
+          <li><a href="diaspora.html">Diaspora</a></li>
+          <li><a href="support.html">Support and FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>For owners</h4>
+        <ul>
+          <li><a href="list-property.html">List your property</a></li>
+          <li><a href="signup.html">Create an account</a></li>
+          <li><a href="diaspora.html">Manage from abroad</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Account</h4>
+        <ul>
+          <li><a href="signup.html">Sign up</a></li>
+          <li><a href="login.html">Log in</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 StayHome GH — static preview. Listings shown are samples.</span>
+      <span>Prices in GH₵ only.</span>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

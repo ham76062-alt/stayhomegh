@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browse homes — StayHome GH</title>
+<meta name="description" content="Browse rooms, homes and land for rent or sale across Ghana. Filter by area, price and type.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap header-in">
+    <a class="brand" href="index.html"><span class="brand-mark">SH</span><span>StayHome GH<small>Find your place in Ghana</small></span></a>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+    <nav class="main" id="mainNav">
+      <a href="browse.html" class="active">Browse</a>
+      <a href="agents.html">Agents</a>
+      <a href="diaspora.html">Diaspora</a>
+      <a href="support.html">Support</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn ghost" href="login.html">Log in</a>
+      <a class="btn" href="signup.html">Sign up</a>
+      <a class="btn light" href="list-property.html">List your property</a>
+    </div>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Browse</p>
+      <h2>Rooms, homes and land across Ghana</h2>
+      <p>Search first, then narrow it down. All places shown here are samples while the database version is being built.</p>
+    </div>
+
+    <div class="filters">
+      <div class="tabs">
+        <button type="button" class="tab active" data-type="all">All</button>
+        <button type="button" class="tab" data-type="rent">Rent</button>
+        <button type="button" class="tab" data-type="sale">Homes for sale</button>
+        <button type="button" class="tab" data-type="land">Land</button>
+      </div>
+      <form id="filterForm" action="browse.html" method="get">
+        <div class="filter-row">
+          <div class="field" style="flex:2;min-width:200px">
+            <label for="fQ">Area, city or region</label>
+            <input id="fQ" name="q" type="search" placeholder="e.g. Osu, Kumasi, Northern">
+          </div>
+          <div class="field">
+            <label for="fMin">Min price (GH₵)</label>
+            <input id="fMin" name="min" type="number" min="0" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="fMax">Max price (GH₵)</label>
+            <input id="fMax" name="max" type="number" min="0" placeholder="No max">
+          </div>
+          <div class="field">
+            <label for="fSort">Sort by</label>
+            <select id="fSort" name="sort">
+              <option value="new">Newest first</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+            </select>
+          </div>
+          <button class="btn" type="submit">Apply filters</button>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="fVerified"> Verified listings only</label>
+          <label><input type="checkbox" id="fVLister"> Verified listers only</label>
+          <a href="browse.html" style="margin-left:auto">Clear all filters</a>
+        </div>
+      </form>
+    </div>
+
+    <p class="results-count" id="resultsCount"></p>
+    <div class="grid" id="results"></div>
+  </div>
+</section>
+
+<section class="disclaimer">
+  <div class="wrap"><strong>Good to know:</strong> StayHome GH is the connection layer between renters, buyers, landlords and agents. We do not process rent, deposits or purchase payments, and we do not do title checks. Always view a place and check its papers before you pay anyone anything.</div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h4>StayHome GH</h4>
+        <p>Find your place in Ghana.</p>
+        <p>Instagram: <a href="https://www.instagram.com/stayhomegh/">@stayhomegh</a></p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="browse.html">Browse homes</a></li>
+          <li><a href="agents.html">Agents and landlords</a></li>
+          <li><a href="diaspora.html">Diaspora</a></li>
+          <li><a href="support.html">Support and FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>For owners</h4>
+        <ul>
+          <li><a href="list-property.html">List your property</a></li>
+          <li><a href="signup.html">Create an account</a></li>
+          <li><a href="diaspora.html">Manage from abroad</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Account</h4>
+        <ul>
+          <li><a href="signup.html">Sign up</a></li>
+          <li><a href="login.html">Log in</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 StayHome GH — static preview. Listings shown are samples.</span>
+      <span>Prices in GH₵ only.</span>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
