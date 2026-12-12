@@ -4,114 +4,15 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My profile — StayHome GH</title>
-<meta name="description" content="Create or edit your agent or landlord profile on StayHome GH.">
+<title>Your profile — StayHome GH</title>
+<meta name="description" content="Your StayHome GH profile.">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-<header class="site">
-  <div class="wrap header-in">
-    <a class="brand" href="index.html"><img class="brand-logo" src="assets/img/logo-pin.png" alt="" aria-hidden="true"><span>StayHome GH<small>Find your place in Ghana</small></span></a>
-    <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
-    <nav class="main" id="mainNav">
-      <a href="browse.html">Browse</a>
-      <a href="agents.html">Agents</a>
-      <a href="diaspora.html">Diaspora</a>
-      <a href="support.html">Support</a>
-    </nav>
-    <div class="header-actions">
-      <a class="btn ghost" href="login.html">Log in</a>
-      <a class="btn" href="signup.html">Sign up</a>
-      <a class="btn light" href="list-property.html">List your property</a>
-    </div>
-  </div>
-</header>
-
-<section class="section">
-  <div class="wrap">
-    <div class="form">
-      <p class="eyebrow">Your public profile</p>
-      <h1 style="font-size:1.6rem">My profile</h1>
-      <p class="muted" id="pfRoleNote"></p>
-      <div class="notice info" id="profileSetup" hidden>Finish your profile so renters and buyers can find you — it shows on the Agents page as soon as you save it.</div>
-      <div class="notice warn" id="profileGate" hidden>You need an account first. <a href="signup.html">Sign up</a> or <a href="login.html">log in</a>.</div>
-      <div id="profileWrap">
-        <div id="pfPreview" style="margin:14px 0 4px"></div>
-        <form id="profileForm">
-          <label for="pfName">Display name</label>
-          <input id="pfName" required>
-          <label for="pfBio">About you</label>
-          <textarea id="pfBio" placeholder="e.g. I help families find houses to rent in Kumasi."></textarea>
-          <label for="pfAreas">Areas you cover</label>
-          <input id="pfAreas" placeholder="e.g. Ahodwo, Asokwa, Nhyiaeso">
-          <label for="pfPhone">Phone / WhatsApp</label>
-          <input id="pfPhone" type="tel" placeholder="e.g. 024 000 0000">
-          <label for="pfCity">Town or city</label>
-          <input id="pfCity" placeholder="e.g. Kumasi">
-          <label for="pfRegion">Region</label>
-          <input id="pfRegion" placeholder="e.g. Ashanti">
-          <label for="pfPhoto">Photo — upload one, or leave it and we use your initials</label>
-          <input id="pfPhoto" type="file" accept="image/*">
-          <p style="margin-top:18px"><button class="btn block" type="submit">Save profile</button></p>
-        </form>
-        <p class="small muted center" style="margin-top:10px">Your profile is saved in this browser and shows on the Agents page. It does not follow you to another device yet.</p>
-
-        <div class="danger-zone">
-          <h3>Delete your account</h3>
-          <p class="small">This removes your account for good — your profile, listings, saved places, viewing requests, alerts and messages in this browser will all be gone. There is no undo.</p>
-          <label for="delInput">Type DELETE to confirm</label>
-          <input id="delInput" placeholder="DELETE" autocomplete="off">
-          <p style="margin-top:12px"><button class="btn danger" type="button" id="delBtn">Delete my account</button></p>
-          <div class="notice warn" id="delError" hidden></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="disclaimer">
-  <div class="wrap"><strong>Good to know:</strong> StayHome GH is the connection layer between renters, buyers, landlords and agents. We do not process rent, deposits or purchase payments, and we do not do title checks. Always view a place and check its papers before you pay anyone anything.</div>
-</section>
-
-<footer class="site">
-  <div class="wrap">
-    <div class="foot-grid">
-      <div>
-        <h4>StayHome GH</h4>
-        <p>Find your place in Ghana.</p>
-        <p>Instagram: <a href="https://www.instagram.com/stayhomegh/">@stayhomegh</a></p>
-      </div>
-      <div>
-        <h4>Explore</h4>
-        <ul>
-          <li><a href="browse.html">Browse homes</a></li>
-          <li><a href="agents.html">Agents and landlords</a></li>
-          <li><a href="diaspora.html">Diaspora</a></li>
-          <li><a href="support.html">Support and FAQ</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>For owners</h4>
-        <ul>
-          <li><a href="list-property.html">List your property</a></li>
-          <li><a href="signup.html">Create an account</a></li>
-          <li><a href="diaspora.html">Manage from abroad</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Account</h4>
-        <ul>
-          <li><a href="signup.html">Sign up</a></li>
-          <li><a href="login.html">Log in</a></li>
-        </ul>
-      </div>
-    </div>
-    <div class="foot-bottom">
-      <span>© 2026 StayHome GH — test version. Listings are saved in this browser.</span>
-      <span>Prices in GH₵ only.</span>
-    </div>
-  </div>
-</footer>
+<main class="wrap page form-wrap" style="padding-top:24px">
+<div id="profileRoot"></div>
+</main>
+<noscript><p style="padding:16px;text-align:center">StayHome GH needs JavaScript turned on for search, accounts and listings in this test version.</p></noscript>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/store.js"></script>
 <script src="assets/js/app.js"></script>

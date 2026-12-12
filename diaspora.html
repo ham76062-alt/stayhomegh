@@ -4,120 +4,15 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Diaspora — manage property from abroad — StayHome GH</title>
-<meta name="description" content="Own property in Ghana while you live abroad. List it and follow enquiries from the UK, the US or anywhere with StayHome GH.">
+<title>Living abroad? — StayHome GH</title>
+<meta name="description" content="List your house or plot in Ghana from wherever you live.">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-<header class="site">
-  <div class="wrap header-in">
-    <a class="brand" href="index.html"><img class="brand-logo" src="assets/img/logo-pin.png" alt="" aria-hidden="true"><span>StayHome GH<small>Find your place in Ghana</small></span></a>
-    <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
-    <nav class="main" id="mainNav">
-      <a href="browse.html">Browse</a>
-      <a href="agents.html">Agents</a>
-      <a href="diaspora.html" class="active">Diaspora</a>
-      <a href="support.html">Support</a>
-    </nav>
-    <div class="header-actions">
-      <a class="btn ghost" href="login.html">Log in</a>
-      <a class="btn" href="signup.html">Sign up</a>
-      <a class="btn light" href="list-property.html">List your property</a>
-    </div>
-  </div>
-</header>
-
-<section class="section">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Diaspora families</p>
-      <h2>Manage property from abroad</h2>
-      <p>Own a house, a room or a plot in Ghana while you live in the UK, the US or anywhere else. StayHome GH lets you list it and follow what happens, from wherever you are.</p>
-    </div>
-    <div class="steps">
-      <div class="step"><div class="num">1</div><h3>List it once</h3><p>Add your property with photos, price and details — rent, sale or land.</p></div>
-      <div class="step"><div class="num">2</div><h3>Get enquiries</h3><p>Renters and buyers message you directly about viewings and details.</p></div>
-      <div class="step"><div class="num">3</div><h3>Ask a local agent</h3><p>Work with an agent on the ground for viewings and checks when you cannot be there.</p></div>
-      <div class="step"><div class="num">4</div><h3>Close off-platform</h3><p>Agree terms and get paid directly. We never handle rent or purchase payments.</p></div>
-    </div>
-
-    <div class="notice info" style="margin-top:24px">
-      <strong>Works in this browser while testing:</strong> create an account, list your property and follow enquiries — all saved here. Cross-device sync and alerts by email come with the database version.
-    </div>
-
-    <div id="diasporaWrap" style="margin-top:26px">
-      <div class="notice warn" id="diasporaGate" hidden>You need an account to save diaspora details. <a href="signup.html?role=landlord">Sign up as a landlord</a> or <a href="login.html">log in</a>.</div>
-      <div class="notice info" id="diasporaRenter" hidden>Diaspora details are for landlords listing from abroad. You are signed in as a renter — <a href="signup.html?role=landlord">create a landlord account</a> to use this.</div>
-      <div id="diasporaFormWrap" hidden>
-        <div class="form" style="margin:0;max-width:640px">
-          <h2 style="font-size:1.25rem">Your details abroad</h2>
-          <p class="muted small">Saved in this browser. Your local contact is the person on the ground in Ghana who can open the place for viewings.</p>
-          <form id="diasporaForm">
-            <label for="dpCountry">Country where you live</label>
-            <input id="dpCountry" required placeholder="e.g. United Kingdom">
-            <label for="dpPhone">Your phone / WhatsApp</label>
-            <input id="dpPhone" type="tel" placeholder="e.g. +44 7700 900000">
-            <label for="dpContact">Local contact in Ghana</label>
-            <input id="dpContact" placeholder="e.g. Kofi Mensah">
-            <label for="dpContactPhone">Local contact phone</label>
-            <input id="dpContactPhone" type="tel" placeholder="e.g. 024 000 0000">
-            <label for="dpNotes">Anything else</label>
-            <textarea id="dpNotes" placeholder="e.g. My brother Kofi holds the keys."></textarea>
-            <p style="margin-top:18px"><button class="btn block" type="submit">Save diaspora details</button></p>
-          </form>
-        </div>
-        <div id="diasporaSaved" hidden style="margin-top:16px"></div>
-        <p style="margin-top:18px"><a class="btn" href="list-property.html">List a property from abroad</a></p>
-      </div>
-    </div>
-
-    <p style="margin-top:22px"><a class="btn" href="signup.html?role=landlord">Sign up as a landlord</a> &nbsp; <a class="btn ghost" href="agents.html">Find a local agent</a></p>
-  </div>
-</section>
-
-<section class="disclaimer">
-  <div class="wrap"><strong>Good to know:</strong> StayHome GH is the connection layer between renters, buyers, landlords and agents. We do not process rent, deposits or purchase payments, and we do not do title checks. Always view a place and check its papers before you pay anyone anything.</div>
-</section>
-
-<footer class="site">
-  <div class="wrap">
-    <div class="foot-grid">
-      <div>
-        <h4>StayHome GH</h4>
-        <p>Find your place in Ghana.</p>
-        <p>Instagram: <a href="https://www.instagram.com/stayhomegh/">@stayhomegh</a></p>
-      </div>
-      <div>
-        <h4>Explore</h4>
-        <ul>
-          <li><a href="browse.html">Browse homes</a></li>
-          <li><a href="agents.html">Agents and landlords</a></li>
-          <li><a href="diaspora.html">Diaspora</a></li>
-          <li><a href="support.html">Support and FAQ</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>For owners</h4>
-        <ul>
-          <li><a href="list-property.html">List your property</a></li>
-          <li><a href="signup.html">Create an account</a></li>
-          <li><a href="diaspora.html">Manage from abroad</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Account</h4>
-        <ul>
-          <li><a href="signup.html">Sign up</a></li>
-          <li><a href="login.html">Log in</a></li>
-        </ul>
-      </div>
-    </div>
-    <div class="foot-bottom">
-      <span>© 2026 StayHome GH — test version. Listings are saved in this browser.</span>
-      <span>Prices in GH₵ only.</span>
-    </div>
-  </div>
-</footer>
+<main class="wrap page" style="padding-top:24px">
+<div id="diasporaRoot"></div>
+</main>
+<noscript><p style="padding:16px;text-align:center">StayHome GH needs JavaScript turned on for search, accounts and listings in this test version.</p></noscript>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/store.js"></script>
 <script src="assets/js/app.js"></script>
