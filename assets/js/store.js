@@ -149,6 +149,89 @@ function shghWhatsappLink(rawNumber, message) {
   return "https://wa.me/" + digits + "?text=" + encodeURIComponent(message || "");
 }
 
+/* --- one-time cleanup of the removed built-in sample content ---
+   Returning browsers may still hold sample IDs or sample-seeded
+   alerts/notifications. Purge only those; accounts and anything a
+   user created stay untouched. A user listing that borrowed one of
+   the old sample photos keeps the listing, minus that photo. */
+var SHGH_REMOVED_SAMPLE_LISTING_IDS = ["nyohini-plot", "pedu-1bed", "anaji-4bed", "ahodwo-3bed", "osu-2bed"];
+var SHGH_REMOVED_SAMPLE_AGENT_IDS = ["ama-serwaa", "kwame-mensah", "efua-dadzie", "kofi-ansah", "amina-yakubu", "nana-owusu"];
+var SHGH_REMOVED_SAMPLE_IMAGES = ["assets/img/listing-nyohini.jpg", "assets/img/listing-pedu.jpg",
+  "assets/img/listing-anaji.jpg", "assets/img/listing-ahodwo.jpg", "assets/img/listing-osu.jpg"];
+function shghIsRemovedSampleImage(src) {
+  return SHGH_REMOVED_SAMPLE_IMAGES.indexOf(String(src || "")) !== -1;
+}
+function shghPurgeRemovedSamples() {
+  try {
+    var listings = shghLoad(SHGH_USER_LISTINGS_KEY, []);
+    if (Array.isArray(listings)) {
+      var kept = [];
+      listings.forEach(function (l) {
+        if (!l || l.sample === true || SHGH_REMOVED_SAMPLE_LISTING_IDS.indexOf(l.id) !== -1) return;
+        if (Array.isArray(l.images)) {
+          l.images = l.images.filter(function (src) { return !shghIsRemovedSampleImage(src); });
+        }
+        if (shghIsRemovedSampleImage(l.img)) l.img = (l.images && l.images[0]) || "";
+        if (SHGH_REMOVED_SAMPLE_AGENT_IDS.indexOf(l.agentId) !== -1) l.agentId = "";
+        kept.push(l);
+      });
+      shghSave(SHGH_USER_LISTINGS_KEY, kept);
+    }
+    [SHGH_SAVED_KEY, SHGH_RECENT_KEY].forEach(function (key) {
+      var all = shghLoad(key, {});
+      Object.keys(all).forEach(function (owner) {
+        if (Array.isArray(all[owner])) {
+          all[owner] = all[owner].filter(function (id) {
+            return SHGH_REMOVED_SAMPLE_LISTING_IDS.indexOf(id) === -1;
+          });
+        }
+      });
+      shghSave(key, all);
+    });
+    var alerts = shghLoad(SHGH_ALERTS_KEY, {});
+    Object.keys(alerts).forEach(function (owner) {
+      if (Array.isArray(alerts[owner])) {
+        alerts[owner] = alerts[owner].filter(function (a) { return !(a && a.isSample); });
+      }
+    });
+    shghSave(SHGH_ALERTS_KEY, alerts);
+    [SHGH_NOTIFS_KEY, SHGH_VIEWINGS_KEY, SHGH_REPORTS_KEY, SHGH_SUPPORT_KEY, SHGH_MESSAGES_KEY]
+      .forEach(function (key) {
+        var arr = shghLoad(key, []);
+        if (Array.isArray(arr)) {
+          shghSave(key, arr.filter(function (x) {
+            return x && !x.isSample
+              && SHGH_REMOVED_SAMPLE_LISTING_IDS.indexOf(x.listingId) === -1;
+          }));
+        }
+      });
+    var profiles = shghLoad(SHGH_PROFILES_KEY, {});
+    Object.keys(profiles).forEach(function (key) {
+      var pr = profiles[key];
+      if (!pr || pr.sample === true || key.indexOf("sample:") === 0
+          || SHGH_REMOVED_SAMPLE_AGENT_IDS.indexOf(pr.id) !== -1) {
+        delete profiles[key];
+      } else if (shghIsRemovedSampleImage(pr.photo)) {
+        pr.photo = "";
+      }
+    });
+    shghSave(SHGH_PROFILES_KEY, profiles);
+    [SHGH_VERIF_KEY, SHGH_DIASPORA_KEY].forEach(function (key) {
+      var all = shghLoad(key, {});
+      Object.keys(all).forEach(function (owner) {
+        if (owner.indexOf("sample:") === 0) delete all[owner];
+      });
+      shghSave(key, all);
+    });
+    var views = shghLoad(SHGH_VIEWS_KEY, {});
+    SHGH_REMOVED_SAMPLE_LISTING_IDS.forEach(function (id) { delete views[id]; });
+    shghSave(SHGH_VIEWS_KEY, views);
+    localStorage.removeItem(SHGH_OVERRIDES_KEY);
+    localStorage.removeItem(SHGH_NOTIFS_SEEDED_KEY);
+  } catch (e) {}
+}
+shghPurgeRemovedSamples();
+
 /* --- toast (live-style) --- */
 var shghToastTimer = null;
 function shghToast(msg) {
@@ -166,7 +249,7 @@ function shghToast(msg) {
   shghToastTimer = window.setTimeout(function () { el.hidden = true; }, 4200);
 }
 
-/* --- listings: samples (with admin overrides) + the user's own --- */
+/* --- listings created in this browser --- */
 function shghUserListings() { return shghLoad(SHGH_USER_LISTINGS_KEY, []); }
 function shghSaveUserListings(arr) { return shghSave(SHGH_USER_LISTINGS_KEY, arr); }
 function shghAddUserListing(l) {
@@ -184,33 +267,8 @@ function shghUpdateUserListing(id, patch) {
   shghSaveUserListings(arr);
   return found;
 }
-function shghOverrides() { return shghLoad(SHGH_OVERRIDES_KEY, {}); }
-function shghSetOverride(id, patch) {
-  var all = shghOverrides();
-  all[id] = Object.assign({}, all[id] || {}, patch);
-  shghSave(SHGH_OVERRIDES_KEY, all);
-}
-function shghSampleListings() {
-  var ov = shghOverrides();
-  return LISTINGS.filter(function (l) { return !(ov[l.id] && ov[l.id].deleted); })
-    .map(function (l) {
-      var o = ov[l.id];
-      if (!o) return l;
-      var copy = Object.assign({}, l);
-      if (o.verified !== undefined) copy.verified = o.verified;
-      if (o.status) copy.status = o.status;
-      return copy;
-    });
-}
-function shghSampleAgents() {
-  var ov = shghOverrides();
-  return AGENTS.filter(function (a) { return !(ov["agent:" + a.id] && ov["agent:" + a.id].deleted); })
-    .map(function (a) {
-      var o = ov["agent:" + a.id];
-      if (!o || o.verified === undefined) return a;
-      return Object.assign({}, a, { verified: o.verified });
-    });
-}
+function shghSampleListings() { return []; }
+function shghSampleAgents() { return []; }
 function shghDeleteUserListing(id) {
   shghSaveUserListings(shghUserListings().filter(function (l) { return l.id !== id; }));
   var saved = shghLoad(SHGH_SAVED_KEY, {});
@@ -224,7 +282,7 @@ function shghDeleteUserListing(id) {
   });
   shghSave(SHGH_RECENT_KEY, rec);
 }
-function allListings() { return shghUserListings().concat(shghSampleListings()); }
+function allListings() { return shghUserListings(); }
 function shghFindListing(id) {
   var all = allListings();
   for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
@@ -234,7 +292,7 @@ function shghListingStatus(l) { return l.status || "approved"; }
 function shghVisibleListings() {
   return allListings().filter(function (l) { return shghListingStatus(l) === "approved"; });
 }
-function shghIsSample(l) { return l.sample !== false && !l.ownerEmail; }
+function shghIsSample(l) { return false; }
 function shghListingHasVideo(l) { return !!(l.hasVideo || (l.videoUrl && String(l.videoUrl).trim())); }
 
 /* Full filter matcher — browse and saved-search alerts share it.
@@ -313,12 +371,6 @@ function shghListingVerified(l) {
   return l.ownerEmail ? shghProfileVerified(l.ownerEmail) : false;
 }
 function shghListerVerified(l) {
-  var a = l.agentId ? agentById(l.agentId) : null;
-  if (a) {
-    var ov = shghOverrides()["agent:" + a.id];
-    if (ov && ov.verified !== undefined) return !!ov.verified;
-    if (a.verified) return true;
-  }
   return l.ownerEmail ? shghProfileVerified(l.ownerEmail) : false;
 }
 
@@ -392,17 +444,7 @@ function shghUpdateAlert(id, patch) {
 function shghCountForAlert(a) {
   return shghVisibleListings().filter(function (l) { return shghListingMatches(l, a); }).length;
 }
-function shghSeedAlertsFor(email) {
-  var all = shghLoad(SHGH_ALERTS_KEY, {});
-  if (all[email] && all[email].length) return;
-  all[email] = [
-    { id: shghUid("al"), email: email, q: "Accra", area: "Accra", type: "rent", min: "", max: "",
-      label: "Sample alert: homes to rent in Accra", isSample: true, active: true, createdAt: Date.now() },
-    { id: shghUid("al"), email: email, q: "Tamale", area: "Tamale", type: "land", min: "", max: "",
-      label: "Sample alert: plots of land in Tamale", isSample: true, active: true, createdAt: Date.now() }
-  ];
-  shghSave(SHGH_ALERTS_KEY, all);
-}
+function shghSeedAlertsFor(email) {}
 function shghAlertLabel(a) {
   if (a.label) return a.label;
   var bits = [];
@@ -437,20 +479,7 @@ function shghMarkAllRead() {
   shghSaveNotifs(arr);
   shghRenderBell();
 }
-function shghSeedNotifs() {
-  try {
-    if (localStorage.getItem(SHGH_NOTIFS_SEEDED_KEY)) return;
-  } catch (e) { return; }
-  var now = Date.now();
-  var seed = [
-    { id: shghUid("n"), title: "New match for your saved search", body: "Sample: 2-bedroom apartment in Osu matches your saved search.", href: "saved.html", read: false, createdAt: now - 1000 * 60 * 20, isSample: true },
-    { id: shghUid("n"), title: "New match for your saved search", body: "Sample: residential plot in Tamale matches your saved search.", href: "saved.html", read: false, createdAt: now - 1000 * 60 * 60 * 3, isSample: true },
-    { id: shghUid("n"), title: "Viewing confirmed", body: "Your viewing for the sample 3-bedroom house in Ahodwo is confirmed for Saturday.", href: "dashboard.html", read: false, createdAt: now - 1000 * 60 * 60 * 26, isSample: true },
-    { id: shghUid("n"), title: "Support replied", body: "Support answered your message about listing a property.", href: "support.html", read: false, createdAt: now - 1000 * 60 * 60 * 49, isSample: true }
-  ];
-  shghSaveNotifs(seed);
-  try { localStorage.setItem(SHGH_NOTIFS_SEEDED_KEY, "1"); } catch (e) {}
-}
+function shghSeedNotifs() {}
 
 /* --- notification bell (live-style dropdown) --- */
 function shghRenderBell() {
@@ -488,7 +517,7 @@ function shghRenderBell() {
       + (n.read ? "" : '<span class="bell-dot" aria-label="Unread"></span>') + '</span>'
       + '<span class="bell-body">' + shghEsc(n.body) + '</span>'
       + '<span class="bell-time">' + shghTimeAgo(n.createdAt)
-      + (n.isSample ? ' <span class="tag amber">Sample</span>' : "") + '</span></span></a>';
+      + '</span></span></a>';
   }).join("");
 }
 function shghInitBell() {
@@ -700,7 +729,7 @@ function shghInitChrome() {
         + (page === "login.html" ? ' aria-current="page"' : "") + ">Log in</a>"
         + '<a class="btn-ghost mobile-signup" href="signup.html">Sign up</a>'
       : "")
-    + (isAuth ? "" :
+    + (isAuth || !acc ? "" :
       '<div class="bell-wrap" id="bellWrap">'
       + '<button class="bell-btn" id="bellBtn" type="button" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">'
       + shghIcon("bell", 18) + '<span class="bell-badge" id="bellBadge" hidden></span></button>'
