@@ -6,6 +6,11 @@
 
 var SHGH_ACCOUNTS_KEY = "shgh_accounts_v1";
 var SHGH_SESSION_KEY = "shgh_session_v1";
+var SHGH_LAST_METHOD_KEY = "shgh_last_signin_method_v1";
+
+function shghRememberMethod(method) {
+  try { localStorage.setItem(SHGH_LAST_METHOD_KEY, method); } catch (e) {}
+}
 
 function shghLoadAccounts() {
   try {
@@ -60,6 +65,27 @@ function shghValidEmail(e) {
 }
 
 document.addEventListener("DOMContentLoaded", function () {
+  var continueBtn = document.getElementById("emailContinue");
+  var emailWrap = document.getElementById("emailFormWrap");
+  var lastBadge = document.getElementById("lastUsedBadge");
+  try {
+    if (lastBadge && localStorage.getItem(SHGH_LAST_METHOD_KEY) === "email") lastBadge.hidden = false;
+  } catch (e) {}
+  if (continueBtn && emailWrap) continueBtn.addEventListener("click", function () {
+    emailWrap.hidden = false;
+    continueBtn.hidden = true;
+    continueBtn.setAttribute("aria-expanded", "true");
+    var emailInput = document.getElementById("liEmail");
+    if (emailInput) emailInput.focus();
+  });
+
+  var googleBtn = document.getElementById("googleContinue");
+  var googleMessage = document.getElementById("googleMessage");
+  if (googleBtn && googleMessage) googleBtn.addEventListener("click", function () {
+    googleMessage.hidden = false;
+    googleMessage.scrollIntoView({ block: "nearest" });
+  });
+
   var su = document.getElementById("suForm");
   if (su) su.addEventListener("submit", async function (e) {
     e.preventDefault();
@@ -83,6 +109,7 @@ document.addEventListener("DOMContentLoaded", function () {
       return shghShowError("This browser would not save the account (storage is blocked). Please try another browser.");
     }
     shghSetSession(email);
+    shghRememberMethod("email");
     if (role === "agent" || role === "landlord") {
       window.location.href = "profile.html?setup=1";
     } else {
@@ -104,6 +131,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var hash = await shghHashPassword(pass);
     if (hash !== acc.passHash) return shghShowError("Wrong password. Please try again.");
     shghSetSession(email);
+    shghRememberMethod("email");
     window.location.href = "index.html";
   });
 });

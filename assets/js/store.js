@@ -80,6 +80,12 @@ function shghDeleteUserListing(id) {
     saved[k] = saved[k].filter(function (x) { return x !== id; });
   });
   shghSave(SHGH_SAVED_KEY, saved);
+  /* and from recently viewed lists */
+  var rec = shghLoad(SHGH_RECENT_KEY, {});
+  Object.keys(rec).forEach(function (k) {
+    rec[k] = rec[k].filter(function (x) { return x !== id; });
+  });
+  shghSave(SHGH_RECENT_KEY, rec);
 }
 function allListings() { return shghUserListings().concat(LISTINGS); }
 function shghFindListing(id) {
@@ -179,7 +185,7 @@ function shghDeleteAlert(id) {
   shghSaveAlerts(shghAlerts().filter(function (a) { return a.id !== id; }));
 }
 function shghCountForAlert(a) {
-  return allListings().filter(function (l) { return shghListingMatches(l, a); }).length;
+  return shghVisibleListings().filter(function (l) { return shghListingMatches(l, a); }).length;
 }
 function shghSeedAlertsFor(email) {
   var all = shghLoad(SHGH_ALERTS_KEY, {});
@@ -232,7 +238,7 @@ function shghSeedNotifs() {
   try { localStorage.setItem(SHGH_NOTIFS_SEEDED_KEY, "1"); } catch (e) {}
 }
 
-/* --- notification bell (injected into the header on every page) --- */
+/* --- notification bell (injected into the header except on clean auth screens) --- */
 function shghRenderBell() {
   var badge = document.getElementById("bellBadge");
   var list = document.getElementById("bellList");
@@ -254,6 +260,7 @@ function shghRenderBell() {
   }).join("");
 }
 function shghInitBell() {
+  if (document.body && document.body.classList.contains("auth-page")) return;
   var actions = document.querySelector(".header-actions");
   if (!actions || document.getElementById("bellWrap")) return;
   var wrap = document.createElement("div");
@@ -318,6 +325,11 @@ function shghInitNavAuth() {
     s.href = "saved.html";
     s.textContent = "Saved";
     nav.appendChild(s);
+    var a = document.createElement("a");
+    a.id = "navAdmin";
+    a.href = "admin.html";
+    a.textContent = "Admin";
+    nav.appendChild(a);
   }
   if (window.location.pathname.indexOf("dashboard.html") !== -1) {
     var dd = document.getElementById("navDashboard");
@@ -327,4 +339,156 @@ function shghInitNavAuth() {
     var ss = document.getElementById("navSaved");
     if (ss) ss.classList.add("active");
   }
+  if (window.location.pathname.indexOf("admin.html") !== -1) {
+    var aa = document.getElementById("navAdmin");
+    if (aa) aa.classList.add("active");
+  }
+}
+
+/* --- listing status / visibility (admin approval) --- */
+function shghListingStatus(l) { return l.status || "approved"; }
+function shghVisibleListings() {
+  return allListings().filter(function (l) { return shghListingStatus(l) === "approved"; });
+}
+function shghProfileVerified(email) {
+  var p = email ? shghGetProfile(email) : null;
+  return !!(p && p.verified);
+}
+function shghListingVerified(l) {
+  if (l.verified) return true;
+  return l.ownerEmail ? shghProfileVerified(l.ownerEmail) : false;
+}
+function shghListerVerified(l) {
+  var a = l.agentId ? agentById(l.agentId) : null;
+  if (a && a.verified) return true;
+  return l.ownerEmail ? shghProfileVerified(l.ownerEmail) : false;
+}
+
+/* --- recently viewed (per signed-in account) --- */
+var SHGH_RECENT_KEY = "shgh_recent_v1";
+function shghRecentIds() {
+  var email = shghSessionEmail();
+  if (!email) return [];
+  var all = shghLoad(SHGH_RECENT_KEY, {});
+  return all[email] || [];
+}
+function shghRecordRecent(id) {
+  var email = shghSessionEmail();
+  if (!email || !id) return;
+  var all = shghLoad(SHGH_RECENT_KEY, {});
+  var arr = (all[email] || []).filter(function (x) { return x !== id; });
+  arr.unshift(id);
+  all[email] = arr.slice(0, 12);
+  shghSave(SHGH_RECENT_KEY, all);
+}
+function shghClearRecent() {
+  var email = shghSessionEmail();
+  if (!email) return;
+  var all = shghLoad(SHGH_RECENT_KEY, {});
+  delete all[email];
+  shghSave(SHGH_RECENT_KEY, all);
+}
+
+/* --- reports --- */
+var SHGH_REPORTS_KEY = "shgh_reports_v1";
+function shghReports() { return shghLoad(SHGH_REPORTS_KEY, []); }
+function shghAddReport(r) {
+  var a = shghReports();
+  a.unshift(r);
+  shghSave(SHGH_REPORTS_KEY, a);
+  return r;
+}
+function shghResolveReport(id) {
+  var a = shghReports().map(function (r) {
+    if (r.id === id) r.status = "resolved";
+    return r;
+  });
+  shghSave(SHGH_REPORTS_KEY, a);
+}
+
+/* --- verification (5-item landlord checklist, no ID photos) --- */
+var SHGH_VERIF_KEY = "shgh_verif_v1";
+var SHGH_VERIF_ITEMS = [
+  "My profile is complete — real name, phone number and the areas I cover.",
+  "I have listed at least one real place with a real photo and a real price.",
+  "I can be reached on WhatsApp at the number on my profile.",
+  "I will show the place in person before asking anyone for money.",
+  "Everything in my listings is true as far as I know."
+];
+function shghVerifications() { return shghLoad(SHGH_VERIF_KEY, {}); }
+function shghGetVerification(email) {
+  if (!email) return null;
+  return shghVerifications()[String(email).toLowerCase()] || null;
+}
+function shghSaveVerification(email, v) {
+  var all = shghVerifications();
+  all[String(email).toLowerCase()] = v;
+  shghSave(SHGH_VERIF_KEY, all);
+}
+
+/* --- diaspora details (landlords abroad) --- */
+var SHGH_DIASPORA_KEY = "shgh_diaspora_v1";
+function shghGetDiaspora(email) {
+  if (!email) return null;
+  return shghLoad(SHGH_DIASPORA_KEY, {})[String(email).toLowerCase()] || null;
+}
+function shghSaveDiaspora(email, d) {
+  var all = shghLoad(SHGH_DIASPORA_KEY, {});
+  all[String(email).toLowerCase()] = d;
+  shghSave(SHGH_DIASPORA_KEY, all);
+}
+
+/* --- search-alert notifications (fired when a listing is approved) --- */
+function shghNotifyAlertMatches(listing) {
+  var all = shghLoad(SHGH_ALERTS_KEY, {});
+  Object.keys(all).forEach(function (em) {
+    (all[em] || []).forEach(function (a) {
+      if (shghListingMatches(listing, a)) {
+        shghAddNotif("New match for your saved search", listing.title + " matches your saved search.", "listing.html?id=" + listing.id);
+      }
+    });
+  });
+}
+
+/* --- delete an account and everything it created in this browser --- */
+function shghDeleteAccount(email) {
+  email = String(email).toLowerCase();
+  var accounts = shghLoadAccounts();
+  delete accounts[email];
+  shghSave(SHGH_ACCOUNTS_KEY, accounts);
+  try { if (shghSessionEmail() === email) localStorage.removeItem(SHGH_SESSION_KEY); } catch (e) {}
+  var p = shghProfiles(); delete p[email]; shghSave(SHGH_PROFILES_KEY, p);
+  shghSaveUserListings(shghUserListings().filter(function (l) { return (l.ownerEmail || "").toLowerCase() !== email; }));
+  var saved = shghLoad(SHGH_SAVED_KEY, {}); delete saved[email]; shghSave(SHGH_SAVED_KEY, saved);
+  shghSave(SHGH_VIEWINGS_KEY, shghViewings().filter(function (v) {
+    return (v.requesterEmail || "").toLowerCase() !== email && (v.ownerEmail || "").toLowerCase() !== email;
+  }));
+  var alerts = shghLoad(SHGH_ALERTS_KEY, {}); delete alerts[email]; shghSave(SHGH_ALERTS_KEY, alerts);
+  shghSave(SHGH_SUPPORT_KEY, shghLoad(SHGH_SUPPORT_KEY, []).filter(function (m) { return (m.email || "").toLowerCase() !== email; }));
+  shghSave(SHGH_MESSAGES_KEY, shghLoad(SHGH_MESSAGES_KEY, []).filter(function (m) { return (m.ownerEmail || "").toLowerCase() !== email; }));
+  shghSave(SHGH_REPORTS_KEY, shghReports().filter(function (r) { return (r.reporterEmail || "").toLowerCase() !== email; }));
+  var v = shghVerifications(); delete v[email]; shghSave(SHGH_VERIF_KEY, v);
+  var d = shghLoad(SHGH_DIASPORA_KEY, {}); delete d[email]; shghSave(SHGH_DIASPORA_KEY, d);
+  var r = shghLoad(SHGH_RECENT_KEY, {}); delete r[email]; shghSave(SHGH_RECENT_KEY, r);
+}
+
+/* --- clear all locally created data (test-data panel) --- */
+function shghClearLocalData() {
+  var keepAccounts = true;
+  try {
+    localStorage.removeItem(SHGH_USER_LISTINGS_KEY);
+    localStorage.removeItem(SHGH_PROFILES_KEY);
+    localStorage.removeItem(SHGH_SAVED_KEY);
+    localStorage.removeItem(SHGH_VIEWINGS_KEY);
+    localStorage.removeItem(SHGH_ALERTS_KEY);
+    localStorage.removeItem(SHGH_NOTIFS_KEY);
+    localStorage.removeItem(SHGH_NOTIFS_SEEDED_KEY);
+    localStorage.removeItem(SHGH_SUPPORT_KEY);
+    localStorage.removeItem(SHGH_MESSAGES_KEY);
+    localStorage.removeItem(SHGH_REPORTS_KEY);
+    localStorage.removeItem(SHGH_VERIF_KEY);
+    localStorage.removeItem(SHGH_DIASPORA_KEY);
+    localStorage.removeItem(SHGH_RECENT_KEY);
+  } catch (e) {}
+  return keepAccounts;
 }

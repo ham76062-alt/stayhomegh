@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7a3d'/%3E%3Ctext x='32' y='42' font-size='28' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3ESH%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in — StayHome GH</title>
 <meta name="description" content="Log in to your StayHome GH account.">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body>
+<body class="auth-page">
 <header class="site">
   <div class="wrap header-in">
-    <a class="brand" href="index.html"><span class="brand-mark">SH</span><span>StayHome GH<small>Find your place in Ghana</small></span></a>
+    <a class="brand" href="index.html"><img class="brand-logo" src="assets/img/logo-pin.png" alt="" aria-hidden="true"><span>StayHome GH<small>Find your place in Ghana</small></span></a>
     <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
     <nav class="main" id="mainNav">
       <a href="browse.html">Browse</a>
@@ -27,25 +27,40 @@
   </div>
 </header>
 
-<section class="section">
-  <div class="wrap">
-    <div class="form">
-      <p class="eyebrow">Welcome back</p>
-      <h1 style="font-size:1.6rem">Log in</h1>
-      <p class="muted">Sign in to your renter, landlord or agent account.</p>
-      <form class="auth-form" id="liForm">
-        <label for="liEmail">Email</label>
-        <input id="liEmail" type="email" required autocomplete="email">
-        <label for="liPass">Password</label>
-        <input id="liPass" type="password" required autocomplete="current-password">
-        <p style="margin-top:18px"><button class="btn block" type="submit">Log in</button></p>
-      </form>
+<main class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <h1 class="auth-logo-heading"><img class="auth-logo" src="assets/img/logo.png" alt="StayHome GH"></h1>
+      <p>Find your place in Ghana</p>
+    </div>
+    <!-- Button stack: Google is shown above email; real Google sign-in arrives with the full version. -->
+    <div class="auth-actions">
+      <button class="btn block auth-continue auth-google" id="googleContinue" type="button" aria-describedby="googleMessage">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
+        <span>Continue with Google</span>
+      </button>
+      <p class="notice info auth-google-message" id="googleMessage" role="status" aria-live="polite" hidden>Google sign-in is coming with the full version. Please continue with email for now.</p>
+      <button class="btn block auth-continue" id="emailContinue" type="button" aria-expanded="false" aria-controls="emailFormWrap">
+        <span>Continue with email</span>
+        <span class="last-used" id="lastUsedBadge" hidden>Last used</span>
+      </button>
+      <div id="emailFormWrap" hidden>
+        <form class="auth-form" id="liForm">
+          <label for="liEmail">Email</label>
+          <input id="liEmail" type="email" required autocomplete="email">
+          <label for="liPass">Password</label>
+          <input id="liPass" type="password" required autocomplete="current-password">
+          <p class="auth-submit"><button class="btn block" type="submit">Log in</button></p>
+        </form>
+        <p class="auth-note">Forgotten your password? There is no password reset in this test version — please contact <a href="support.html">Support</a>.</p>
+      </div>
       <div class="notice warn" id="authError" hidden></div>
-      <p class="small muted center" style="margin-top:4px">Accounts live only in this browser while testing. Shared accounts across devices come with the database version.</p>
       <p class="form-link">No account yet? <a href="signup.html">Sign up</a></p>
     </div>
+    <p class="auth-test-note">Accounts live only in this browser while testing. Shared accounts across devices come with the database version.</p>
+    <p class="auth-legal"><a href="privacy.html">Privacy policy</a><span aria-hidden="true">·</span><a href="terms.html">Terms of service</a></p>
   </div>
-</section>
+</main>
 
 <section class="disclaimer">
   <div class="wrap"><strong>Good to know:</strong> StayHome GH is the connection layer between renters, buyers, landlords and agents. We do not process rent, deposits or purchase payments, and we do not do title checks. Always view a place and check its papers before you pay anyone anything.</div>

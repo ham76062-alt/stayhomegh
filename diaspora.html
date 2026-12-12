@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7a3d'/%3E%3Ctext x='32' y='42' font-size='28' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3ESH%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diaspora — manage property from abroad — StayHome GH</title>
 <meta name="description" content="Own property in Ghana while you live abroad. List it and follow enquiries from the UK, the US or anywhere with StayHome GH.">
@@ -11,7 +11,7 @@
 <body>
 <header class="site">
   <div class="wrap header-in">
-    <a class="brand" href="index.html"><span class="brand-mark">SH</span><span>StayHome GH<small>Find your place in Ghana</small></span></a>
+    <a class="brand" href="index.html"><img class="brand-logo" src="assets/img/logo-pin.png" alt="" aria-hidden="true"><span>StayHome GH<small>Find your place in Ghana</small></span></a>
     <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
     <nav class="main" id="mainNav">
       <a href="browse.html">Browse</a>
@@ -43,6 +43,32 @@
 
     <div class="notice info" style="margin-top:24px">
       <strong>Works in this browser while testing:</strong> create an account, list your property and follow enquiries — all saved here. Cross-device sync and alerts by email come with the database version.
+    </div>
+
+    <div id="diasporaWrap" style="margin-top:26px">
+      <div class="notice warn" id="diasporaGate" hidden>You need an account to save diaspora details. <a href="signup.html?role=landlord">Sign up as a landlord</a> or <a href="login.html">log in</a>.</div>
+      <div class="notice info" id="diasporaRenter" hidden>Diaspora details are for landlords listing from abroad. You are signed in as a renter — <a href="signup.html?role=landlord">create a landlord account</a> to use this.</div>
+      <div id="diasporaFormWrap" hidden>
+        <div class="form" style="margin:0;max-width:640px">
+          <h2 style="font-size:1.25rem">Your details abroad</h2>
+          <p class="muted small">Saved in this browser. Your local contact is the person on the ground in Ghana who can open the place for viewings.</p>
+          <form id="diasporaForm">
+            <label for="dpCountry">Country where you live</label>
+            <input id="dpCountry" required placeholder="e.g. United Kingdom">
+            <label for="dpPhone">Your phone / WhatsApp</label>
+            <input id="dpPhone" type="tel" placeholder="e.g. +44 7700 900000">
+            <label for="dpContact">Local contact in Ghana</label>
+            <input id="dpContact" placeholder="e.g. Kofi Mensah">
+            <label for="dpContactPhone">Local contact phone</label>
+            <input id="dpContactPhone" type="tel" placeholder="e.g. 024 000 0000">
+            <label for="dpNotes">Anything else</label>
+            <textarea id="dpNotes" placeholder="e.g. My brother Kofi holds the keys."></textarea>
+            <p style="margin-top:18px"><button class="btn block" type="submit">Save diaspora details</button></p>
+          </form>
+        </div>
+        <div id="diasporaSaved" hidden style="margin-top:16px"></div>
+        <p style="margin-top:18px"><a class="btn" href="list-property.html">List a property from abroad</a></p>
+      </div>
     </div>
 
     <p style="margin-top:22px"><a class="btn" href="signup.html?role=landlord">Sign up as a landlord</a> &nbsp; <a class="btn ghost" href="agents.html">Find a local agent</a></p>

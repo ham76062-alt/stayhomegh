@@ -61,10 +61,12 @@ function listingCard(l) {
   else if (l.sample === false) badges += '<span class="badge mine">Your listing</span>';
   else badges += '<span class="badge sample">Sample listing</span>';
   badges += '<span class="badge type">' + typeLabel(l) + '</span>';
-  if (l.verified) badges += '<span class="badge verified">Verified listing</span>';
+  if (shghListingStatus(l) === "pending") badges += '<span class="badge pending">Pending approval</span>';
+  if (shghListingStatus(l) === "rejected") badges += '<span class="badge rejected">Not approved</span>';
+  if (shghListingVerified(l)) badges += '<span class="badge verified">Verified listing</span>';
   var size = l.type === "land" ? "Residential plot" : l.beds + " bed" + (l.beds > 1 ? "s" : "") + " · " + l.baths + " bath";
   var lister = a ? a.name : (l.ownerName || "—");
-  if (a && a.verified) lister += " (verified)";
+  if (shghListerVerified(l)) lister += " (verified)";
   if (mine) lister += " (you)";
   var thumb = l.img
     ? '<div class="thumb"><img src="' + l.img + '" alt="' + esc(l.title) + '" loading="lazy"></div>'
@@ -104,12 +106,12 @@ function applyBrowse() {
   var agent = p.agent || "";
   var owner = p.owner || "";
 
-  var out = allListings().filter(function (l) {
+  var out = shghVisibleListings().filter(function (l) {
     return shghListingMatches(l, { type: type, q: q, min: min, max: max })
       && (!agent || l.agentId === agent)
       && (!owner || l.ownerEmail === owner)
-      && (!onlyVerified || l.verified)
-      && (!onlyVLister || (function () { var a = agentById(l.agentId); return a && a.verified; })());
+      && (!onlyVerified || shghListingVerified(l))
+      && (!onlyVLister || shghListerVerified(l));
   });
 
   if (sort === "price-asc") out.sort(function (a, b) { return a.price - b.price; });
@@ -161,19 +163,27 @@ function renderDetail() {
   var a = l.agentId ? agentById(l.agentId) : null;
   var acc = shghCurrentAccount();
   var mine = !!(l.ownerEmail && acc && l.ownerEmail === acc.email);
+  var status = shghListingStatus(l);
+  if (status !== "approved" && !mine) {
+    root.innerHTML = '<div class="empty"><h3>This listing is ' + (status === "pending" ? "waiting for approval" : "not approved") + '</h3><p>New listings are reviewed before they show to everyone. Please check back later.</p><p><a href="browse.html">Back to browse</a></p></div>';
+    return;
+  }
+  shghRecordRecent(l.id);
   var prof = l.ownerEmail ? shghGetProfile(l.ownerEmail) : null;
   var badges = "";
   if (mine) badges += '<span class="badge mine">Your listing</span>';
   else if (l.sample === false) badges += '<span class="badge mine">Your listing</span>';
   else badges += '<span class="badge sample">Sample listing</span>';
   badges += '<span class="badge type">' + typeLabel(l) + '</span>';
-  if (l.verified) badges += '<span class="badge verified">Verified listing</span>';
+  if (status === "pending") badges += '<span class="badge pending">Pending approval</span>';
+  if (status === "rejected") badges += '<span class="badge rejected">Not approved</span>';
+  if (shghListingVerified(l)) badges += '<span class="badge verified">Verified listing</span>';
   var size = l.type === "land" ? "Residential plot" : l.beds + " bedroom" + (l.beds > 1 ? "s" : "") + " · " + l.baths + " bathroom" + (l.baths > 1 ? "s" : "");
   var feats = (l.features || []).map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("");
   var listerName = a ? a.name : (l.ownerName || "—");
   var listerBio = a ? a.bio : (prof ? (prof.bio || "") : "");
   var listerAreas = a ? a.areas : (prof ? (prof.areas || "") : "");
-  var listerVerified = a ? a.verified : false;
+  var listerVerified = shghListerVerified(l);
   var listerPhone = prof ? (prof.phone || "") : "";
   var photo = l.img
     ? '<div class="photo"><img src="' + l.img + '" alt="' + esc(l.title) + '"></div>'
@@ -193,7 +203,7 @@ function renderDetail() {
     + '<div class="facts">'
     + '<div class="fact"><b>' + esc(l.kind) + '</b><span>Property type</span></div>'
     + '<div class="fact"><b>' + size + '</b><span>Size</span></div>'
-    + '<div class="fact"><b>' + (l.verified ? "Verified" : "Not verified") + '</b><span>Listing check</span></div>'
+    + '<div class="fact"><b>' + (shghListingVerified(l) ? "Verified" : "Not verified") + '</b><span>Listing check</span></div>'
     + '</div>'
     + '<h2>About this place</h2><p>' + esc(l.blurb) + '</p>'
     + (l.img && l.sample !== false ? '<p class="illus-note">Photo is an AI illustration of a sample listing, not a photo of a real home.</p>' : "")
@@ -221,7 +231,35 @@ function renderDetail() {
     + '<div class="panel"><button class="save-btn' + (saved ? " saved" : "") + '" type="button" data-save="' + l.id + '" style="width:100%">' + (saved ? "♥ Saved" : "♡ Save this place") + '</button>'
     + (mine ? '<p style="margin-top:10px"><button class="save-btn" type="button" data-del-listing="' + l.id + '" style="width:100%">Delete this listing</button></p>' : "")
     + '<p class="small muted" style="margin-top:10px">Saved places live in this browser. They do not follow you to another device yet.</p></div>'
+    + '<div class="panel"><h3>Report this listing</h3>'
+    + '<p class="small muted">Something wrong with this place? Tell us — it is reviewed in the admin area.</p>'
+    + '<form id="rForm"><label for="rReason">What is wrong?</label><select id="rReason">'
+    + '<option value="Wrong price or details">Wrong price or details</option>'
+    + '<option value="Photos are not of this place">Photos are not of this place</option>'
+    + '<option value="Looks like a scam">Looks like a scam</option>'
+    + '<option value="Listing is no longer available">Listing is no longer available</option>'
+    + '<option value="Other">Other</option></select>'
+    + '<label for="rDetails">Details (optional)</label><textarea id="rDetails" placeholder="What did you notice?"></textarea>'
+    + '<p style="margin-top:14px"><button class="btn block" type="submit">Send report</button></p></form>'
+    + '<div class="notice info form-note" id="rDone" hidden></div></div>'
     + '</div>';
+
+  var rForm = document.getElementById("rForm");
+  if (rForm) rForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    shghAddReport({
+      id: shghUid("rp"), listingId: l.id, listingTitle: l.title,
+      reporterEmail: acc ? acc.email : "", reporterName: acc ? acc.name : "A visitor",
+      reason: document.getElementById("rReason").value,
+      details: document.getElementById("rDetails").value.trim(),
+      status: "open", createdAt: Date.now()
+    });
+    shghAddNotif("Report sent", "Your report about " + l.title + " is saved for review.", "admin.html");
+    var done = document.getElementById("rDone");
+    done.textContent = "Thanks — your report is saved in this browser and will be reviewed in the admin area.";
+    done.hidden = false;
+    rForm.reset();
+  });
 
   var cForm = document.getElementById("cForm");
   if (cForm) cForm.addEventListener("submit", function (e) {
@@ -301,7 +339,7 @@ function renderAgents() {
     items.push({
       email: pr.email, name: pr.name, roleLabel: pr.role === "landlord" ? "Landlord" : "Agent",
       city: pr.city || "", region: pr.region || "", bio: pr.bio || "", areas: pr.areas || "",
-      phone: pr.phone || "", photo: pr.photo || "", colour: pr.colour || "", verified: false
+      phone: pr.phone || "", photo: pr.photo || "", colour: pr.colour || "", verified: !!pr.verified
     });
   });
   grid.innerHTML = items.map(agentCardHtml).join("");
@@ -424,12 +462,27 @@ function renderProfileForm() {
       region: document.getElementById("pfRegion").value.trim(),
       photo: photo,
       colour: pr.colour || shghColourFor(acc.email),
-      verified: false,
+      verified: !!pr.verified,
+      verificationStatus: pr.verificationStatus || "none",
       updatedAt: Date.now()
     };
     shghSaveProfile(acc.email, profile);
     shghAddNotif("Your profile is live", "Your " + (acc.role === "landlord" ? "landlord" : "agent") + " profile now shows on the Agents page.", "agent.html?u=" + encodeURIComponent(acc.email));
     window.location.href = "agent.html?u=" + encodeURIComponent(acc.email);
+  });
+
+  /* delete account — type DELETE to confirm */
+  var delBtn = document.getElementById("delBtn");
+  if (delBtn) delBtn.addEventListener("click", function () {
+    var input = document.getElementById("delInput");
+    var err = document.getElementById("delError");
+    if (!input || input.value.trim().toUpperCase() !== "DELETE") {
+      if (err) { err.textContent = "Type DELETE in the box above to confirm."; err.hidden = false; }
+      return;
+    }
+    if (!window.confirm("Delete your account for good? Your profile, listings, saved places, alerts and messages in this browser will all be gone.")) return;
+    shghDeleteAccount(acc.email);
+    window.location.href = "index.html";
   });
 }
 
@@ -453,13 +506,16 @@ function renderDashboard() {
   var prof = shghGetProfile(email);
 
   var h = '<div class="section-head"><p class="eyebrow">Dashboard</p><h2>Welcome back, ' + esc(acc.name.split(" ")[0]) + '</h2>'
-    + '<p>' + (role === "agent" ? "Agent" : role === "landlord" ? "Landlord" : "Renter") + ' · ' + esc(email) + ' · everything below is saved in this browser.</p></div>';
+    + '<p>' + (role === "agent" ? "Agent" : role === "landlord" ? "Landlord" : "Renter") + ' · ' + esc(email) + ' · everything below is saved in this browser.</p>'
+    + '<p style="margin-top:10px"><a class="btn ghost" href="admin.html">Admin dashboard</a> &nbsp; <a class="btn ghost" href="profile.html">My profile</a></p></div>';
 
   if (role === "landlord" || role === "agent") {
     h += '<div class="dash-sec"><h3>My places (' + myListings.length + ')</h3>';
     if (myListings.length) {
       myListings.forEach(function (l) {
-        h += '<div class="dash-row"><span><strong>' + esc(l.title) + '</strong><br><span class="small muted">' + priceOf(l) + ' ' + (l.priceSuffix || "") + ' · ' + esc(l.area) + ', ' + esc(l.city) + '</span></span>'
+        var st = shghListingStatus(l);
+        var stBadge = st === "approved" ? '<span class="badge verified">Approved</span>' : st === "pending" ? '<span class="badge pending">Pending approval</span>' : '<span class="badge rejected">Not approved</span>';
+        h += '<div class="dash-row"><span><strong>' + esc(l.title) + '</strong> ' + stBadge + '<br><span class="small muted">' + priceOf(l) + ' ' + (l.priceSuffix || "") + ' · ' + esc(l.area) + ', ' + esc(l.city) + '</span></span>'
           + '<span><a class="btn small ghost" href="listing.html?id=' + l.id + '">View</a> '
           + '<button class="btn small" type="button" data-del-listing="' + l.id + '">Delete</button></span></div>';
       });
@@ -485,6 +541,30 @@ function renderDashboard() {
         + '<p style="margin-top:10px"><a class="btn ghost" href="profile.html">Edit your profile</a> &nbsp; <a class="btn ghost" href="agent.html?u=' + encodeURIComponent(email) + '">View public profile</a></p>';
     } else {
       h += '<p class="muted">You have not created your profile yet.</p><p style="margin-top:10px"><a class="btn" href="profile.html">Create your profile</a></p>';
+    }
+    h += '</div>';
+
+    /* Get verified — 5-item checklist, no ID photos */
+    var verif = shghGetVerification(email);
+    var vStatus = (prof && prof.verificationStatus) || (verif ? verif.status : "none");
+    h += '<div class="dash-sec"><h3>Get verified</h3>';
+    if (prof && prof.verified) {
+      h += '<p><span class="badge verified">Verified lister</span></p><p class="muted" style="margin-top:8px">Your profile is verified. The badge shows on your listings and your public profile.</p>';
+    } else if (vStatus === "pending") {
+      h += '<p><span class="badge pending">Verification pending</span></p><p class="muted" style="margin-top:8px">Your checklist was sent for review. An admin reviews it in this browser — check the bell for the answer.</p>';
+    } else {
+      if (vStatus === "rejected") h += '<p><span class="badge rejected">Not approved</span></p><p class="muted" style="margin-top:8px">Your last verification was not approved. You can check the list and try again.</p>';
+      if (!prof) {
+        h += '<p class="muted">Create your profile first, then come back here.</p><p style="margin-top:10px"><a class="btn" href="profile.html">Create your profile</a></p>';
+      } else {
+        h += '<p class="muted">Tick all five — no ID photos needed. An admin reviews it in this browser.</p>'
+          + '<form id="verifForm"><div class="vcheck">'
+          + SHGH_VERIF_ITEMS.map(function (item, i) {
+            return '<label><input type="checkbox" class="verif-item" value="' + i + '"><span>' + esc(item) + '</span></label>';
+          }).join("")
+          + '</div><p style="margin-top:12px"><button class="btn" type="submit">Send for review</button></p></form>'
+          + '<div class="notice info form-note" id="verifDone" hidden></div>';
+      }
     }
     h += '</div>';
   }
@@ -519,7 +599,55 @@ function renderDashboard() {
     }
     h += '</div>';
   }
+
+  /* support messages you sent, with any replies */
+  var mySupport = shghLoad(SHGH_SUPPORT_KEY, []).filter(function (m) { return (m.email || "").toLowerCase() === email.toLowerCase(); });
+  if (mySupport.length) {
+    h += '<div class="dash-sec"><h3>Your support messages (' + mySupport.length + ')</h3>';
+    mySupport.forEach(function (m) {
+      h += '<div class="dash-row"><span><strong>' + esc(m.message.slice(0, 80)) + (m.message.length > 80 ? "…" : "") + '</strong><br><span class="small muted">' + shghTimeAgo(m.createdAt) + '</span>'
+        + ((m.replies || []).map(function (rp) {
+          return '<br><span class="small"><strong>Support:</strong> ' + esc(rp.text) + ' <span class="muted">(' + shghTimeAgo(rp.createdAt) + ')</span></span>';
+        }).join(""))
+        + '</span><span><a class="btn small ghost" href="support.html">Support</a></span></div>';
+    });
+    h += '</div>';
+  }
+
+  /* recently viewed */
+  var recentIds = shghRecentIds();
+  var recentListings = recentIds.map(function (id) { return shghFindListing(id); }).filter(function (l) { return l; });
+  if (recentListings.length) {
+    h += '<div class="dash-sec"><h3>Recently viewed (' + recentListings.length + ')</h3><div class="grid">' + recentListings.map(listingCard).join("") + '</div>'
+      + '<p style="margin-top:12px"><button class="btn ghost small" type="button" id="clearRecentBtn">Clear recently viewed</button></p></div>';
+  }
   root.innerHTML = h;
+
+  /* verification form submit */
+  var vf = document.getElementById("verifForm");
+  if (vf) vf.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var checked = vf.querySelectorAll(".verif-item:checked").length;
+    var done = document.getElementById("verifDone");
+    if (checked < SHGH_VERIF_ITEMS.length) {
+      if (done) { done.textContent = "Please tick all five items before sending."; done.hidden = false; }
+      return;
+    }
+    var items = SHGH_VERIF_ITEMS.slice();
+    shghSaveVerification(email, { email: email, name: acc.name, items: items, status: "pending", submittedAt: Date.now() });
+    var pr2 = shghGetProfile(email) || { email: email, name: acc.name, role: role };
+    pr2.verificationStatus = "pending";
+    shghSaveProfile(email, pr2);
+    shghAddNotif("Verification sent", "Your checklist is waiting for review.", "dashboard.html");
+    renderDashboard();
+  });
+
+  /* clear recently viewed (dashboard) */
+  var crb = document.getElementById("clearRecentBtn");
+  if (crb) crb.addEventListener("click", function () {
+    shghClearRecent();
+    renderDashboard();
+  });
 }
 
 /* --- saved page --- */
@@ -594,6 +722,7 @@ function wireListForm() {
       baths: baths || 0,
       img: img,
       verified: false,
+      status: "pending",
       sample: false,
       mine: true,
       agentId: "",
@@ -609,16 +738,240 @@ function wireListForm() {
       if (err) { err.textContent = "This browser could not save the listing (storage is full). Try a smaller photo or pick a sample photo."; err.hidden = false; }
       return;
     }
-    shghAddNotif("Your listing is live", title + " now shows in Browse in this browser.", "listing.html?id=" + listing.id);
-    var all = shghLoad(SHGH_ALERTS_KEY, {});
-    Object.keys(all).forEach(function (em) {
-      (all[em] || []).forEach(function (a) {
-        if (shghListingMatches(listing, a)) {
-          shghAddNotif("New match for your saved search", title + " matches your saved search.", "listing.html?id=" + listing.id);
+    shghAddNotif("Listing sent for approval", title + " is waiting for review and will show in Browse once approved.", "dashboard.html");
+    window.location.href = "dashboard.html";
+  });
+}
+
+/* --- admin dashboard (test version: anyone signed in is admin) --- */
+function renderAdmin() {
+  var root = document.getElementById("adminRoot");
+  if (!root) return;
+  var acc = shghCurrentAccount();
+  if (!acc) {
+    root.innerHTML = '<div class="empty"><h3>Sign in to open the admin area</h3><p>The admin area is for testing — anyone signed in on this browser can open it.</p><p><a class="btn" href="login.html">Log in</a> &nbsp; <a class="btn ghost" href="signup.html">Sign up</a></p></div>';
+    return;
+  }
+  var userListings = shghUserListings();
+  var pending = userListings.filter(function (l) { return shghListingStatus(l) === "pending"; });
+  var approved = userListings.filter(function (l) { return shghListingStatus(l) === "approved"; });
+  var rejected = userListings.filter(function (l) { return shghListingStatus(l) === "rejected"; });
+  var reports = shghReports();
+  var openReports = reports.filter(function (r) { return r.status !== "resolved"; });
+  var doneReports = reports.filter(function (r) { return r.status === "resolved"; });
+  var support = shghLoad(SHGH_SUPPORT_KEY, []);
+  var verifs = shghVerifications();
+  var pendingVerifs = Object.keys(verifs).map(function (k) { return verifs[k]; }).filter(function (v) { return v.status === "pending"; });
+
+  var h = '<div class="section-head"><p class="eyebrow">Admin</p><h2>Admin dashboard</h2>'
+    + '<p>Signed in as ' + esc(acc.name) + ' (' + esc(acc.email) + ').</p>'
+    + '<p class="notice info">You are the admin here because you are signed in. In this test version there is no separate admin password — anyone signed in on this browser can open this page. A real admin role comes with the database version.</p></div>';
+
+  h += '<div class="dash-sec"><h3>Listings waiting for approval (' + pending.length + ')</h3>';
+  if (pending.length) {
+    pending.forEach(function (l) {
+      h += '<div class="dash-row"><span><strong>' + esc(l.title) + '</strong><br><span class="small muted">' + priceOf(l) + ' ' + (l.priceSuffix || "") + ' · ' + esc(l.area) + ', ' + esc(l.city) + ' · by ' + esc(l.ownerName || l.ownerEmail || "") + '</span></span>'
+        + '<span><a class="btn small ghost" href="listing.html?id=' + l.id + '">View</a> '
+        + '<button class="btn small" type="button" data-approve-listing="' + l.id + '">Approve</button> '
+        + '<button class="btn small" type="button" data-reject-listing="' + l.id + '">Reject</button></span></div>';
+    });
+  } else {
+    h += '<p class="muted">Nothing waiting. New listings from this browser appear here first.</p>';
+  }
+  h += '<p class="small muted" style="margin-top:10px">Approved: ' + approved.length + ' · Not approved: ' + rejected.length + ' · The 5 sample listings are always approved.</p></div>';
+
+  h += '<div class="dash-sec"><h3>Verification requests (' + pendingVerifs.length + ' waiting)</h3>';
+  if (pendingVerifs.length) {
+    pendingVerifs.forEach(function (v) {
+      h += '<div class="dash-row"><span><strong>' + esc(v.name) + '</strong> · ' + esc(v.email) + '<br><span class="small muted">Sent ' + shghTimeAgo(v.submittedAt) + '</span><br>'
+        + (v.items || []).map(function (it) { return '<span class="small">✓ ' + esc(it) + '</span>'; }).join("<br>")
+        + '</span><span><a class="btn small ghost" href="agent.html?u=' + encodeURIComponent(v.email) + '">Profile</a> '
+        + '<button class="btn small" type="button" data-approve-verif="' + esc(v.email) + '">Approve</button> '
+        + '<button class="btn small" type="button" data-reject-verif="' + esc(v.email) + '">Reject</button></span></div>';
+    });
+  } else {
+    h += '<p class="muted">No verification requests waiting.</p>';
+  }
+  h += '</div>';
+
+  h += '<div class="dash-sec"><h3>Reports (' + openReports.length + ' open)</h3>';
+  if (openReports.length) {
+    openReports.forEach(function (r) {
+      h += '<div class="dash-row"><span><strong>' + esc(r.listingTitle) + '</strong> — ' + esc(r.reason) + '<br><span class="small muted">By ' + esc(r.reporterName || "A visitor") + (r.reporterEmail ? " (" + esc(r.reporterEmail) + ")" : "") + ' · ' + shghTimeAgo(r.createdAt) + (r.details ? ' · "' + esc(r.details) + '"' : "") + '</span></span>'
+        + '<span><a class="btn small ghost" href="listing.html?id=' + r.listingId + '">View listing</a> '
+        + '<button class="btn small" type="button" data-resolve-report="' + r.id + '">Resolve</button></span></div>';
+    });
+  } else {
+    h += '<p class="muted">No open reports.</p>';
+  }
+  if (doneReports.length) h += '<p class="small muted" style="margin-top:10px">' + doneReports.length + ' report(s) resolved.</p>';
+  h += '</div>';
+
+  h += '<div class="dash-sec"><h3>Support messages (' + support.length + ')</h3>';
+  if (support.length) {
+    support.forEach(function (m) {
+      h += '<div class="dash-row"><span><strong>' + esc(m.name) + '</strong> · ' + esc(m.email) + '<br><span class="small muted">' + esc(m.message) + ' · ' + shghTimeAgo(m.createdAt) + '</span>'
+        + ((m.replies || []).map(function (rp) {
+          return '<br><span class="small"><strong>You replied:</strong> ' + esc(rp.text) + ' <span class="muted">(' + shghTimeAgo(rp.createdAt) + ')</span></span>';
+        }).join(""))
+        + '</span></div>'
+        + '<form class="reply-form" data-support-id="' + m.id + '" style="margin:0 0 14px"><label for="rp-' + m.id + '">Reply to ' + esc(m.name) + '</label><textarea id="rp-' + m.id + '" required placeholder="Write your reply…"></textarea><p style="margin-top:8px"><button class="btn small" type="submit">Send reply</button></p></form>';
+    });
+  } else {
+    h += '<p class="muted">No support messages yet.</p>';
+  }
+  h += '</div>';
+
+  h += '<div class="dash-sec"><h3>Test data</h3>'
+    + '<p class="muted">The 5 sample listings and 5 sample agents are built into the site and always show. These buttons only touch things created in this browser.</p>'
+    + '<p style="margin-top:10px"><button class="btn" type="button" id="restoreSamplesBtn">Restore samples</button> &nbsp; <button class="btn ghost" type="button" id="clearDataBtn">Clear all locally created data</button></p>'
+    + '<div class="notice info form-note" id="testDataNote" hidden></div></div>';
+
+  root.innerHTML = h;
+
+  if (!root.dataset.wired) {
+    root.dataset.wired = "1";
+    root.addEventListener("click", function (e) {
+      var t = e.target.closest ? e.target.closest("[data-approve-listing],[data-reject-listing],[data-resolve-report],[data-approve-verif],[data-reject-verif]") : null;
+      if (!t) return;
+      var id = t.getAttribute("data-approve-listing") || t.getAttribute("data-reject-listing");
+      if (id) {
+        var approve = !!t.getAttribute("data-approve-listing");
+        var arr = shghUserListings();
+        var found = null;
+        arr.forEach(function (l) { if (l.id === id) { l.status = approve ? "approved" : "rejected"; found = l; } });
+        shghSaveUserListings(arr);
+        if (found) {
+          shghAddNotif(approve ? "Your listing is live" : "Your listing was not approved", found.title + (approve ? " now shows in Browse." : " was not approved by an admin."), approve ? "listing.html?id=" + found.id : "dashboard.html");
+          if (approve) shghNotifyAlertMatches(found);
+        }
+        renderAdmin();
+        return;
+      }
+      var rid = t.getAttribute("data-resolve-report");
+      if (rid) { shghResolveReport(rid); renderAdmin(); return; }
+      var vemail = t.getAttribute("data-approve-verif") || t.getAttribute("data-reject-verif");
+      if (vemail) {
+        var ok = !!t.getAttribute("data-approve-verif");
+        var ver = shghGetVerification(vemail);
+        if (ver) { ver.status = ok ? "approved" : "rejected"; shghSaveVerification(vemail, ver); }
+        var pr = shghGetProfile(vemail);
+        if (pr) { pr.verified = ok; pr.verificationStatus = ok ? "approved" : "rejected"; shghSaveProfile(vemail, pr); }
+        shghAddNotif(ok ? "You are verified" : "Verification not approved", ok ? "Your profile now shows the Verified badge." : "Your verification was not approved. You can try again from your dashboard.", "dashboard.html");
+        renderAdmin();
+      }
+    });
+    root.addEventListener("submit", function (e) {
+      var f = e.target.closest ? e.target.closest(".reply-form") : null;
+      if (!f) return;
+      e.preventDefault();
+      var mid = f.getAttribute("data-support-id");
+      var ta = f.querySelector("textarea");
+      var text = ta.value.trim();
+      if (!text) return;
+      var msgs = shghLoad(SHGH_SUPPORT_KEY, []);
+      msgs.forEach(function (m) {
+        if (m.id === mid) {
+          m.replies = m.replies || [];
+          m.replies.push({ text: text, createdAt: Date.now() });
         }
       });
+      shghSave(SHGH_SUPPORT_KEY, msgs);
+      shghAddNotif("Support replied", "Support answered your message: \"" + text.slice(0, 80) + (text.length > 80 ? "…" : "") + "\"", "dashboard.html");
+      renderAdmin();
     });
-    window.location.href = "listing.html?id=" + listing.id;
+  }
+
+  var rs = document.getElementById("restoreSamplesBtn");
+  if (rs) rs.addEventListener("click", function () {
+    shghClearLocalData();
+    shghSeedNotifs();
+    shghRenderBell();
+    var note = document.getElementById("testDataNote");
+    if (note) { note.textContent = "Done — everything created in this browser was cleared. The 5 sample listings and 5 sample agents are back to how they started."; note.hidden = false; }
+    renderAdmin();
+  });
+  var cd = document.getElementById("clearDataBtn");
+  if (cd) cd.addEventListener("click", function () {
+    if (!window.confirm("Clear everything created in this browser — your listings, profiles, saved places, viewings, alerts, messages, reports and notifications? Your account stays signed in.")) return;
+    shghClearLocalData();
+    shghRenderBell();
+    var note = document.getElementById("testDataNote");
+    if (note) { note.textContent = "Done — everything created in this browser was cleared."; note.hidden = false; }
+    renderAdmin();
+  });
+}
+
+/* --- diaspora details (landlords abroad) --- */
+function renderDiaspora() {
+  var wrap = document.getElementById("diasporaWrap");
+  if (!wrap) return;
+  var acc = shghCurrentAccount();
+  var gate = document.getElementById("diasporaGate");
+  var formWrap = document.getElementById("diasporaFormWrap");
+  var renterNote = document.getElementById("diasporaRenter");
+  if (!acc) {
+    if (gate) gate.hidden = false;
+    if (formWrap) formWrap.hidden = true;
+    if (renterNote) renterNote.hidden = true;
+    return;
+  }
+  if (acc.role === "renter") {
+    if (gate) gate.hidden = true;
+    if (formWrap) formWrap.hidden = true;
+    if (renterNote) renterNote.hidden = false;
+    return;
+  }
+  if (gate) gate.hidden = true;
+  if (renterNote) renterNote.hidden = true;
+  if (formWrap) formWrap.hidden = false;
+  var d = shghGetDiaspora(acc.email) || {};
+  var set = function (id, v) { var el = document.getElementById(id); if (el) el.value = v || ""; };
+  set("dpCountry", d.country || "");
+  set("dpPhone", d.phone || "");
+  set("dpContact", d.contact || "");
+  set("dpContactPhone", d.contactPhone || "");
+  set("dpNotes", d.notes || "");
+  var saved = document.getElementById("diasporaSaved");
+  if (saved) {
+    if (d.country) {
+      saved.innerHTML = '<div class="notice info"><strong>Your diaspora details are saved in this browser.</strong><br>Living in: ' + esc(d.country) + '<br>Phone / WhatsApp: ' + esc(d.phone || "—") + '<br>Local contact: ' + esc(d.contact || "—") + (d.contactPhone ? " (" + esc(d.contactPhone) + ")" : "") + '<br><a href="list-property.html">List a property from abroad</a> · <a href="dashboard.html">Go to your dashboard</a></div>';
+      saved.hidden = false;
+    } else {
+      saved.hidden = true;
+    }
+  }
+  var form = document.getElementById("diasporaForm");
+  if (form) form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    shghSaveDiaspora(acc.email, {
+      email: acc.email,
+      country: document.getElementById("dpCountry").value.trim(),
+      phone: document.getElementById("dpPhone").value.trim(),
+      contact: document.getElementById("dpContact").value.trim(),
+      contactPhone: document.getElementById("dpContactPhone").value.trim(),
+      notes: document.getElementById("dpNotes").value.trim(),
+      updatedAt: Date.now()
+    });
+    shghAddNotif("Diaspora details saved", "Your details for managing property from abroad are saved in this browser.", "diaspora.html");
+    renderDiaspora();
+  });
+}
+
+/* --- recently viewed row on the homepage --- */
+function renderRecentRow() {
+  var sec = document.getElementById("recentSec");
+  var row = document.getElementById("recentRow");
+  if (!sec || !row) return;
+  var ids = shghRecentIds();
+  var items = ids.map(function (id) { return shghFindListing(id); }).filter(function (l) { return l; });
+  if (!items.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  row.innerHTML = items.map(listingCard).join("");
+  var btn = document.getElementById("clearRecentBtn");
+  if (btn) btn.addEventListener("click", function () {
+    shghClearRecent();
+    renderRecentRow();
   });
 }
 
@@ -668,7 +1021,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
   /* featured listings on home */
   var feat = document.getElementById("featured");
-  if (feat) feat.innerHTML = allListings().map(listingCard).join("");
+  if (feat) feat.innerHTML = shghVisibleListings().map(listingCard).join("");
+
+  /* recently viewed row on home */
+  renderRecentRow();
+
+  /* admin dashboard */
+  renderAdmin();
+
+  /* diaspora page */
+  renderDiaspora();
 
   /* browse page */
   if (document.getElementById("results")) {
